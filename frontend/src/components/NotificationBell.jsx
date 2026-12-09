@@ -124,7 +124,7 @@ export default function NotificationBell() {
         aria-label="Notifications"
       >
         <span style={styles.bellIcon}>
-          <IconBell size={18} color="#e4e4e7" />
+          <IconBell size={18} color="var(--text-primary)" />
         </span>
         {unreadCount > 0 && (
           <span style={styles.badge}>{unreadCount}</span>
@@ -211,8 +211,8 @@ const styles = {
     position: 'absolute',
     top: '-4px',
     right: '-4px',
-    background: '#ffffff',
-    color: '#09090b',
+    background: 'var(--accent)',
+    color: '#ffffff',
     borderRadius: '50%',
     minWidth: '18px',
     height: '18px',
@@ -222,7 +222,7 @@ const styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0 0 10px rgba(255, 255, 255, 0.5)',
+    boxShadow: '0 0 8px var(--accent-glow)',
     border: '2px solid var(--bg-primary)',
   }
 };

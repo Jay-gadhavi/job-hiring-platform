@@ -1,13 +1,24 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import gsap from 'gsap';
 import API from '../api/axios';
 import { useNavigate } from 'react-router-dom';
 import NotificationBell from '../components/NotificationBell';
-import { IconUser, IconClipboard, IconStatusDot, IconMessage, IconAlertTriangle, IconCreditCard, IconDollarSign, IconCheckCircle, IconReceipt } from '../components/Icons';
+import ThemeToggle from '../components/ThemeToggle';
+import {
+  IconUser,
+  IconClipboard,
+  IconStatusDot,
+  IconMessage,
+  IconAlertTriangle,
+  IconCreditCard,
+  IconDollarSign,
+  IconCheckCircle,
+  IconReceipt
+} from '../components/Icons';
 import { useSocket } from '../context/SocketContext';
 import ChatModal from '../components/ChatModal';
 import DisputeModal from '../components/DisputeModal';
 import PaymentModal from '../components/PaymentModal';
-
 
 export default function WorkerDashboard() {
   const [jobs, setJobs] = useState([]);
@@ -23,6 +34,7 @@ export default function WorkerDashboard() {
   const navigate = useNavigate();
 
   const { socket } = useSocket();
+  const listRef = useRef(null);
 
   useEffect(() => {
     fetchJobs();
@@ -32,18 +44,28 @@ export default function WorkerDashboard() {
 
   useEffect(() => {
     if (!socket) return;
-
     const handleJobUpdated = () => {
       fetchJobs();
       fetchEarnings();
     };
-
     socket.on('job_updated', handleJobUpdated);
-
-    return () => {
-      socket.off('job_updated', handleJobUpdated);
-    };
+    return () => socket.off('job_updated', handleJobUpdated);
   }, [socket]);
+
+  useEffect(() => {
+    if (loading || jobs.length === 0 || !listRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.job-row-anim', {
+        y: 16,
+        opacity: 0,
+        duration: 0.42,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, listRef);
+    return () => ctx.revert();
+  }, [jobs, loading]);
 
   const fetchEarnings = async () => {
     try {
@@ -53,7 +75,6 @@ export default function WorkerDashboard() {
       console.error('Failed to load earnings', err);
     }
   };
-
 
   const fetchProfile = async () => {
     try {
@@ -120,56 +141,89 @@ export default function WorkerDashboard() {
     switch (status) {
       case 'accepted':
         return {
-          background: 'rgba(255, 255, 255, 0.12)',
-          color: '#ffffff',
-          border: '1px solid rgba(255, 255, 255, 0.3)'
+          background: 'var(--accent-subtle)',
+          color: 'var(--accent)',
+          border: '1px solid var(--accent)'
         };
       case 'rejected':
         return {
-          background: '#18181b',
-          color: '#71717a',
-          border: '1px solid #3f3f46'
+          background: '#0d0f12',
+          color: '#6b7280',
+          border: '1px solid #242933'
         };
       case 'completed':
         return {
-          background: '#ffffff',
-          color: '#09090b',
-          border: '1px solid #ffffff'
+          background: 'rgba(34, 197, 94, 0.12)',
+          color: '#22c55e',
+          border: '1px solid rgba(34, 197, 94, 0.4)'
         };
-      default: // pending
+      default:
         return {
-          background: 'rgba(255, 255, 255, 0.05)',
-          color: '#a1a1aa',
-          border: '1px solid rgba(255, 255, 255, 0.15)'
+          background: 'var(--bg-inset)',
+          color: 'var(--text-primary)',
+          border: '1px solid var(--border-strong)'
         };
     }
   };
 
   return (
-    <div style={styles.container} className="fade-in">
-      <div style={styles.blob1}></div>
-      <div style={styles.blob2}></div>
-
-      <div style={styles.wrapper}>
-        <div style={styles.header}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <button className="btn-secondary" style={{ ...styles.backBtn, marginBottom: 0 }} onClick={() => navigate('/')}>
-              ← Back to Home
+    <div style={styles.container}>
+      {/* Sticky Top Header */}
+      <header style={styles.topBarWrap}>
+        <div style={styles.topBar}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '13px' }} onClick={() => navigate('/')}>
+              ← Back to Directory
             </button>
+            <span className="hide-mobile" style={{ color: 'var(--text-secondary)', fontSize: '13.5px', fontWeight: 500 }}>
+              Worker Dashboard
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '13px' }} onClick={() => navigate('/worker-profile')}>
+              Edit Profile
+            </button>
+            <ThemeToggle />
             <NotificationBell />
           </div>
-          <h2 style={styles.title}>Incoming Job Requests</h2>
-          <p style={styles.subtitle}>Review and respond to customers requesting your services</p>
+        </div>
+      </header>
+
+      <main style={styles.wrapper}>
+        <div style={styles.header}>
+          <div>
+            <span style={{ color: 'var(--accent)', fontSize: '13px', fontWeight: 700 }}>INCOMING WORK</span>
+            <h1 style={styles.title}>Job Requests</h1>
+            <p style={styles.subtitle}>Turn on your availability, check earnings, and respond to customer bookings.</p>
+          </div>
+
+          {!noProfile && (
+            <div className="glass-card" style={styles.statusPillBox}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <IconStatusDot active={available} size={9} />
+                <span style={{ color: available ? '#16a34a' : 'var(--text-secondary)', fontSize: '14px', fontWeight: 600 }}>
+                  {available ? 'Available for Work' : 'Currently Busy'}
+                </span>
+              </div>
+              <button
+                onClick={toggleAvailability}
+                className={available ? 'btn-secondary' : 'btn-primary'}
+                style={{ padding: '10px 16px', fontSize: '14px' }}
+                disabled={toggling}
+              >
+                {toggling ? <span style={styles.btnSpinner} /> : (available ? 'Set Busy' : 'Go Online')}
+              </button>
+            </div>
+          )}
         </div>
 
         {noProfile ? (
-          <div className="glass-card fade-in" style={styles.emptyCard}>
-            <span style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}>
-              <IconUser size={48} color="#71717a" />
-            </span>
-            <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '6px' }}>Profile Required</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginBottom: '24px' }}>
-              Please create a worker profile first to start receiving job requests and managing availability.
+          <div className="glass-card" style={styles.emptyCard}>
+            <IconUser size={42} color="#6b7280" />
+            <h3 style={{ fontSize: '18px', marginTop: '12px' }}>Worker Profile Required</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '14px', margin: '8px 0 20px' }}>
+              Create your worker profile first to start receiving job requests and managing availability.
             </p>
             <button className="btn-primary" onClick={() => navigate('/worker-profile')}>
               Create Profile Now
@@ -177,190 +231,167 @@ export default function WorkerDashboard() {
           </div>
         ) : (
           <>
-            {/* Availability Toggle Banner */}
-            <div className="glass-card fade-in" style={styles.statusCard}>
-              <div style={styles.statusTextGroup}>
-                <h3 style={styles.statusCardTitle}>Availability Status</h3>
-                <p style={styles.statusCardSubtitle}>
-                  <IconStatusDot active={available} size={8} />
-                  {available 
-                    ? 'Active & Available: You are visible in search results and can receive requests.' 
-                    : 'Offline / Busy: You are hidden from search results.'}
-                </p>
-              </div>
-              <button 
-                onClick={toggleAvailability} 
-                className={available ? "btn-primary" : "btn-secondary"} 
-                style={{ 
-                  ...styles.toggleBtn,
-                  background: available ? '#ffffff' : 'rgba(255,255,255,0.06)',
-                  color: available ? '#09090b' : '#ffffff'
-                }}
-                disabled={toggling}
-              >
-                {toggling ? <span style={styles.btnSpinner}></span> : (available ? 'Set Busy (Go Offline)' : 'Set Active (Go Online)')}
-              </button>
-            </div>
-
-            {/* Financial & Earnings Overview */}
-            <div style={styles.earningsGrid} className="fade-in">
+            {/* 3-Column KPI Strip */}
+            <div className="kpi-grid-3" style={{ marginBottom: '26px' }}>
               <div className="glass-card" style={styles.earningsCard}>
                 <div style={styles.earningsIconCircle}>
-                  <IconDollarSign size={20} color="#ffffff" />
+                  <IconDollarSign size={18} color="var(--accent)" />
                 </div>
                 <div>
-                  <span style={styles.earningsLabel}>Total Earned</span>
+                  <span className="mono-label" style={styles.earningsLabel}>TOTAL EARNED</span>
                   <h3 style={styles.earningsValue}>₹{earningsData?.totalEarnings || 0}</h3>
                 </div>
               </div>
 
               <div className="glass-card" style={styles.earningsCard}>
                 <div style={styles.earningsIconCircle}>
-                  <IconCreditCard size={20} color="#ffffff" />
+                  <IconCreditCard size={18} color="var(--accent)" />
                 </div>
                 <div>
-                  <span style={styles.earningsLabel}>Pending Payouts</span>
+                  <span className="mono-label" style={styles.earningsLabel}>PENDING PAYOUTS</span>
                   <h3 style={styles.earningsValue}>₹{earningsData?.pendingEarnings || 0}</h3>
                 </div>
               </div>
 
               <div className="glass-card" style={styles.earningsCard}>
-                <div style={styles.earningsIconCircle}>
-                  <IconCheckCircle size={20} color="#ffffff" />
+                <div style={{ ...styles.earningsIconCircle, background: 'var(--success-bg)', borderColor: 'rgba(22, 163, 74, 0.25)' }}>
+                  <IconCheckCircle size={18} color="var(--success)" />
                 </div>
                 <div>
-                  <span style={styles.earningsLabel}>Paid Orders</span>
+                  <span className="mono-label" style={styles.earningsLabel}>PAID ORDERS</span>
                   <h3 style={styles.earningsValue}>{earningsData?.paidCount || 0} Settled</h3>
                 </div>
               </div>
             </div>
 
+            {/* Job Requests List */}
             {loading ? (
-              <div style={styles.loadingWrapper}>
-                <div style={styles.spinner}></div>
-                <p style={{ marginTop: '14px', color: 'var(--text-secondary)' }}>Loading requests...</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {[1, 2, 3].map(i => (
+                  <div key={i} className="glass-card skeleton-box" style={{ height: '104px' }} />
+                ))}
               </div>
             ) : jobs.length === 0 ? (
               <div className="glass-card" style={styles.emptyCard}>
-                <span style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}>
-                  <IconClipboard size={48} color="#71717a" />
-                </span>
-                <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '6px' }}>No Job Requests Yet</h3>
-                <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
-                  Your profile is active. When customers near your city search for your skills, their job requests will appear here.
+                <IconClipboard size={40} color="#6b7280" />
+                <h3 style={{ fontSize: '18px', marginTop: '12px' }}>No Job Requests Yet</h3>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '6px' }}>
+                  When customers near your city request your skills, their dispatches will appear here.
                 </p>
               </div>
             ) : (
-              <div style={styles.cardList}>
+              <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {jobs.map(job => (
-                  <div key={job._id} className="glass-card" style={styles.card}>
-                    <div style={styles.cardHeader}>
-                      <div style={styles.customerAvatar}>
-                        {(job.customer?.name?.[0] || 'C').toUpperCase()}
+                  <article key={job._id} className="glass-card job-row-anim" style={styles.jobRow}>
+                    <div className="worker-row-grid">
+                      {/* Col 1: Customer */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                        <div style={styles.customerAvatar}>
+                          {(job.customer?.name?.[0] || 'C').toUpperCase()}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <h3 style={styles.customerName}>{job.customer?.name}</h3>
+                          <p style={styles.customerEmail}>{job.customer?.email}</p>
+                        </div>
                       </div>
-                      <div style={styles.customerInfo}>
-                        <h3 style={styles.customerName}>{job.customer?.name}</h3>
-                        <p style={styles.customerEmail}>{job.customer?.email}</p>
+
+                      {/* Col 2: Job Details */}
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                          <span className="mono-label" style={styles.skillTag}>{job.skill}</span>
+                          <span className="mono-label" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                            ₹{job.amount || 500}
+                          </span>
+                        </div>
+                        <p style={styles.descText}>
+                          {job.description || 'No description provided'}
+                        </p>
                       </div>
+
+                      {/* Col 3: Statuses */}
                       <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                        <span style={{
-                          ...styles.statusBadge,
-                          ...getStatusBadgeStyle(job.status)
-                        }}>
+                        <span className="mono-label" style={{ ...styles.statusBadge, ...getStatusBadgeStyle(job.status) }}>
                           {job.status.toUpperCase()}
                         </span>
-                        <span style={{
-                          ...styles.statusBadge,
-                          background: job.paymentStatus === 'paid' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                          color: job.paymentStatus === 'paid' ? '#ffffff' : '#a1a1aa',
-                          border: job.paymentStatus === 'paid' ? '1px solid rgba(255, 255, 255, 0.35)' : '1px solid rgba(255, 255, 255, 0.12)'
-                        }}>
+                        <span
+                          className="mono-label"
+                          style={{
+                            ...styles.statusBadge,
+                            background: job.paymentStatus === 'paid' ? 'var(--success-bg)' : 'var(--bg-inset)',
+                            color: job.paymentStatus === 'paid' ? 'var(--success)' : 'var(--text-secondary)',
+                            border: job.paymentStatus === 'paid' ? '1px solid rgba(22, 163, 74, 0.35)' : '1px solid var(--border-structural)',
+                          }}
+                        >
                           {job.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
                         </span>
                       </div>
-                    </div>
 
-                    <div style={styles.cardBody}>
-                      <p style={styles.detailRow}>
-                        <strong style={{ color: 'var(--text-secondary)' }}>Skill Needed:</strong>{' '}
-                        <span style={styles.skillTag}>{job.skill}</span>
-                      </p>
-                      <p style={styles.detailRow}>
-                        <strong style={{ color: 'var(--text-secondary)' }}>Service Rate:</strong>{' '}
-                        <span style={{ color: '#ffffff', fontWeight: '600' }}>₹{job.amount || 500}</span>
-                      </p>
-                      <p style={styles.detailRow}>
-                        <strong style={{ color: 'var(--text-secondary)' }}>Description:</strong>{' '}
-                        <span style={{ color: 'var(--text-primary)' }}>{job.description || 'No description provided'}</span>
-                      </p>
-                    </div>
-
-                    <div style={styles.cardActions}>
-                      <button
-                        className="btn-secondary"
-                        style={styles.chatBtn}
-                        onClick={() => setActiveChatJob(job)}
-                      >
-                        <IconMessage size={15} color="#fff" />
-                        <span>Chat</span>
-                      </button>
-
-                      <button
-                        className="btn-secondary"
-                        style={styles.disputeBtn}
-                        onClick={() => setActiveDisputeJob(job)}
-                        title="Report an issue or dispute on this job"
-                      >
-                        <IconAlertTriangle size={14} color="#a1a1aa" />
-                        <span>Dispute</span>
-                      </button>
-
-                      {job.paymentStatus === 'paid' && (
+                      {/* Col 4: Actions */}
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                         <button
                           className="btn-secondary"
-                          style={styles.receiptBtn}
-                          onClick={() => setActiveReceiptJob(job)}
+                          style={styles.actionBtn}
+                          onClick={() => setActiveChatJob(job)}
                         >
-                          <IconReceipt size={14} color="#ffffff" />
-                          <span>Receipt</span>
+                          <IconMessage size={14} color="var(--text-primary)" />
+                          <span>Chat</span>
                         </button>
-                      )}
 
+                        <button
+                          className="btn-secondary"
+                          style={styles.actionBtn}
+                          onClick={() => setActiveDisputeJob(job)}
+                          title="Report an issue or dispute on this job"
+                        >
+                          <IconAlertTriangle size={14} color="#9ca3af" />
+                          <span>Dispute</span>
+                        </button>
 
-                      {job.status === 'pending' && (
-                        <>
-                          <button
-                            className="btn-primary"
-                            style={styles.acceptBtn}
-                            onClick={() => updateStatus(job._id, 'accepted')}
-                            disabled={actionId === job._id}
-                          >
-                            {actionId === job._id ? <span style={styles.btnSpinner}></span> : 'Accept Job'}
-                          </button>
-
+                        {job.paymentStatus === 'paid' && (
                           <button
                             className="btn-secondary"
-                            style={styles.rejectBtn}
-                            onClick={() => updateStatus(job._id, 'rejected')}
+                            style={styles.actionBtn}
+                            onClick={() => setActiveReceiptJob(job)}
+                          >
+                            <IconReceipt size={14} color="var(--text-primary)" />
+                            <span>Receipt</span>
+                          </button>
+                        )}
+
+                        {job.status === 'pending' && (
+                          <>
+                            <button
+                              className="btn-primary"
+                              style={styles.actionBtn}
+                              onClick={() => updateStatus(job._id, 'accepted')}
+                              disabled={actionId === job._id}
+                            >
+                              {actionId === job._id ? <span style={styles.btnSpinner} /> : 'Accept'}
+                            </button>
+                            <button
+                              className="btn-secondary"
+                              style={styles.actionBtn}
+                              onClick={() => updateStatus(job._id, 'rejected')}
+                              disabled={actionId === job._id}
+                            >
+                              Reject
+                            </button>
+                          </>
+                        )}
+
+                        {job.status === 'accepted' && (
+                          <button
+                            className="btn-primary"
+                            style={styles.actionBtn}
+                            onClick={() => updateStatus(job._id, 'completed')}
                             disabled={actionId === job._id}
                           >
-                            Reject
+                            {actionId === job._id ? <span style={styles.btnSpinner} /> : 'Complete'}
                           </button>
-                        </>
-                      )}
-
-                      {job.status === 'accepted' && (
-                        <button
-                          className="btn-primary"
-                          style={styles.completeBtn}
-                          onClick={() => updateStatus(job._id, 'completed')}
-                          disabled={actionId === job._id}
-                        >
-                          {actionId === job._id ? <span style={styles.btnSpinner}></span> : 'Mark as Completed'}
-                        </button>
-                      )}
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  </article>
                 ))}
               </div>
             )}
@@ -387,9 +418,7 @@ export default function WorkerDashboard() {
             onClose={() => setActiveReceiptJob(null)}
           />
         )}
-
-
-      </div>
+      </main>
     </div>
   );
 }
@@ -397,303 +426,153 @@ export default function WorkerDashboard() {
 const styles = {
   container: {
     minHeight: '100vh',
-    padding: '40px 20px',
-    position: 'relative',
-    overflow: 'hidden'
+    paddingBottom: '80px',
   },
-  blob1: {
-    position: 'absolute',
-    width: '400px',
-    height: '400px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, transparent 70%)',
-    top: '-10%',
-    right: '10%',
-    zIndex: 0,
-    pointerEvents: 'none'
+  topBarWrap: {
+    borderBottom: '1px solid var(--border-structural)',
+    background: 'var(--nav-bg)',
+    backdropFilter: 'blur(12px)',
+    position: 'sticky',
+    top: 0,
+    zIndex: 100,
   },
-  blob2: {
-    position: 'absolute',
-    width: '350px',
-    height: '350px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.03) 0%, transparent 70%)',
-    bottom: '5%',
-    left: '10%',
-    zIndex: 0,
-    pointerEvents: 'none'
+  topBar: {
+    maxWidth: '1320px',
+    margin: '0 auto',
+    padding: '12px 24px',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '12px',
   },
   wrapper: {
-    maxWidth: '700px',
+    maxWidth: '1320px',
     margin: '0 auto',
-    position: 'relative',
-    zIndex: 1
+    padding: '32px 24px 0',
   },
   header: {
-    marginBottom: '32px'
-  },
-  backBtn: {
-    padding: '8px 16px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    marginBottom: '20px'
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    flexWrap: 'wrap',
+    gap: '16px',
+    marginBottom: '26px',
+    paddingBottom: '18px',
+    borderBottom: '1px solid var(--border-structural)',
   },
   title: {
     fontSize: '28px',
-    fontWeight: '800',
-    background: 'linear-gradient(135deg, #fff 40%, var(--text-secondary) 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    marginBottom: '6px',
-    fontFamily: 'var(--font-heading)'
+    marginTop: '4px',
+    marginBottom: '4px',
   },
   subtitle: {
-    color: 'var(--text-secondary)',
     fontSize: '14px',
-    lineHeight: '1.5'
+    color: 'var(--text-secondary)',
   },
-  loadingWrapper: {
-    textAlign: 'center',
-    padding: '60px'
-  },
-  spinner: {
-    display: 'inline-block',
-    width: '32px',
-    height: '32px',
-    border: '3px solid rgba(255,255,255,0.2)',
-    borderTopColor: '#ffffff',
-    borderRadius: '50%',
-    animation: 'spin 0.8s linear infinite'
-  },
-  btnSpinner: {
-    display: 'inline-block',
-    width: '16px',
-    height: '16px',
-    border: '2px solid rgba(0,0,0,0.3)',
-    borderTopColor: '#000',
-    borderRadius: '50%',
-    animation: 'spin 0.8s linear infinite'
-  },
-  emptyCard: {
-    padding: '60px 40px',
-    textAlign: 'center',
-    borderRadius: '16px'
-  },
-  cardList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px'
-  },
-  card: {
-    padding: '24px',
-    borderRadius: '16px'
-  },
-  cardHeader: {
+  statusPillBox: {
     display: 'flex',
     alignItems: 'center',
     gap: '16px',
-    borderBottom: '1px solid rgba(255,255,255,0.06)',
-    paddingBottom: '16px',
-    marginBottom: '16px'
+    padding: '10px 14px',
   },
-  customerAvatar: {
-    width: '44px',
-    height: '44px',
+  earningsCard: {
+    padding: '18px 20px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '14px',
+  },
+  earningsIconCircle: {
+    width: '42px',
+    height: '42px',
     borderRadius: '10px',
-    background: 'rgba(255, 255, 255, 0.06)',
-    border: '1px solid rgba(255, 255, 255, 0.1)',
-    color: 'var(--text-primary)',
+    background: 'var(--accent-subtle)',
+    border: '1px solid var(--border-structural)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '18px',
-    fontWeight: '700'
+    flexShrink: 0,
   },
-  customerInfo: {
-    flex: 1
+  earningsLabel: {
+    color: '#9ca3af',
+    fontSize: '10.5px',
+  },
+  earningsValue: {
+    fontFamily: 'var(--font-mono)',
+    fontSize: '22px',
+    marginTop: '2px',
+  },
+  jobRow: {
+    padding: '16px 20px',
+  },
+  customerAvatar: {
+    width: '42px',
+    height: '42px',
+    borderRadius: '4px',
+    background: 'var(--bg-tertiary)',
+    border: '1px solid var(--border-strong)',
+    color: 'var(--accent)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontWeight: '700',
+    fontSize: '16px',
+    fontFamily: 'var(--font-heading)',
+    flexShrink: 0,
   },
   customerName: {
     fontSize: '16px',
     fontWeight: '700',
-    color: '#fff'
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   },
   customerEmail: {
-    fontSize: '12px',
-    color: 'var(--text-muted)'
-  },
-  statusBadge: {
-    padding: '4px 12px',
-    borderRadius: '20px',
-    fontSize: '11px',
-    fontWeight: '700',
-    letterSpacing: '0.05em'
-  },
-  cardBody: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '10px',
-    marginBottom: '16px'
-  },
-  detailRow: {
-    fontSize: '14px',
-    lineHeight: '1.5'
+    fontSize: '12.5px',
+    color: 'var(--text-secondary)',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   },
   skillTag: {
-    background: 'rgba(255, 255, 255, 0.08)',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    color: '#f4f4f5',
-    padding: '2px 8px',
-    borderRadius: '4px',
-    fontSize: '12px',
-    fontWeight: '600'
+    padding: '3px 8px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '3px',
+    color: 'var(--text-primary)',
+    fontSize: '10.5px',
   },
-  cardActions: {
-    display: 'flex',
-    gap: '12px',
-    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-    paddingTop: '16px'
-  },
-  chatBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    padding: '0 16px',
-    height: '38px',
+  descText: {
     fontSize: '13px',
-    borderRadius: '8px',
-    background: 'rgba(255, 255, 255, 0.08)',
-    border: '1px solid rgba(255, 255, 255, 0.2)',
-    color: '#ffffff',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease'
+    color: 'var(--text-secondary)',
+    marginTop: '6px',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   },
-  disputeBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    padding: '0 14px',
-    height: '38px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    background: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(255, 255, 255, 0.1)',
-    color: '#a1a1aa',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease'
+  statusBadge: {
+    padding: '4px 9px',
+    borderRadius: '3px',
+    fontSize: '10.5px',
   },
-  acceptBtn: {
-    flex: 1,
-    height: '38px',
-    fontSize: '13px',
-    background: '#ffffff',
-    color: '#09090b',
-    boxShadow: '0 4px 12px rgba(255, 255, 255, 0.15)'
+  actionBtn: {
+    padding: '10px 14px',
+    fontSize: '14px',
   },
-  completeBtn: {
-    flex: 1,
-    height: '38px',
-    fontSize: '13px',
-    background: '#ffffff',
-    color: '#09090b',
-    boxShadow: '0 4px 12px rgba(255, 255, 255, 0.15)'
-  },
-  rejectBtn: {
-    flex: 1,
-    height: '38px',
-    fontSize: '13px',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    background: 'rgba(255, 255, 255, 0.04)',
-    color: '#a1a1aa'
-  },
-  statusCard: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: '20px 24px',
-    borderRadius: '16px',
-    marginBottom: '32px',
-    gap: '20px'
-  },
-  statusTextGroup: {
+  emptyCard: {
+    padding: '48px 24px',
+    textAlign: 'center',
     display: 'flex',
     flexDirection: 'column',
-    gap: '4px',
-    flex: 1
-  },
-  statusCardTitle: {
-    fontSize: '16px',
-    fontWeight: '700',
-    color: '#fff',
-    fontFamily: 'var(--font-heading)'
-  },
-  statusCardSubtitle: {
-    fontSize: '13px',
-    color: 'var(--text-secondary)',
-    lineHeight: '1.4',
-    display: 'flex',
-    alignItems: 'center'
-  },
-  toggleBtn: {
-    padding: '10px 20px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    fontWeight: '600',
-    cursor: 'pointer',
-    border: '1px solid rgba(255,255,255,0.15)',
-    whiteSpace: 'nowrap',
-    transition: 'all var(--transition-fast)'
-  },
-  receiptBtn: {
-    display: 'flex',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    padding: '0 14px',
-    height: '38px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    background: 'rgba(255, 255, 255, 0.1)',
-    border: '1px solid rgba(255, 255, 255, 0.25)',
-    color: '#ffffff',
-    cursor: 'pointer'
   },
-  earningsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-    gap: '16px',
-    marginBottom: '32px'
+  btnSpinner: {
+    width: '14px',
+    height: '14px',
+    border: '2px solid rgba(255,255,255,0.3)',
+    borderTopColor: '#ffffff',
+    borderRadius: '50%',
+    animation: 'spin 0.8s linear infinite',
+    display: 'inline-block',
   },
-  earningsCard: {
-    padding: '20px',
-    borderRadius: '14px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '16px',
-    border: '1px solid rgba(255, 255, 255, 0.1)'
-  },
-  earningsIconCircle: {
-    width: '44px',
-    height: '44px',
-    borderRadius: '12px',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  earningsLabel: {
-    fontSize: '12px',
-    color: 'var(--text-secondary)',
-    fontWeight: '500',
-    display: 'block',
-    marginBottom: '2px'
-  },
-  earningsValue: {
-    fontSize: '20px',
-    fontWeight: '700',
-    color: '#ffffff',
-    margin: 0
-  }
 };

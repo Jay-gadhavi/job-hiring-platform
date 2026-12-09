@@ -1,20 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import API from '../api/axios';
 import { useNavigate } from 'react-router-dom';
 import NotificationBell from '../components/NotificationBell';
-import { 
-  IconClipboard, 
-  IconUser, 
-  IconDashboard, 
-  IconArrowRight, 
-  IconTool, 
-  IconLocation, 
-  IconSearch, 
-  IconStar, 
+import ThemeToggle from '../components/ThemeToggle';
+import LocalRadarCanvas from '../components/LocalRadarCanvas';
+import {
+  IconClipboard,
+  IconUser,
+  IconDashboard,
+  IconArrowRight,
+  IconTool,
+  IconLocation,
+  IconSearch,
+  IconStar,
   IconPhone,
   IconShield
 } from '../components/Icons';
 
+const QUICK_TRADES = ['All', 'Electrician', 'Plumber', 'Carpenter', 'Painter', 'AC Technician', 'Mechanic'];
 
 export default function Home() {
   const [workers, setWorkers] = useState([]);
@@ -26,18 +30,56 @@ export default function Home() {
   const [gpsCoords, setGpsCoords] = useState(null);
   const [radius, setRadius] = useState(25);
   const [locatingUser, setLocatingUser] = useState(false);
+  const [viewMode, setViewMode] = useState('list');
+  const [selectedWorkerId, setSelectedWorkerId] = useState(null);
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem('user'));
 
   const [expandedWorkerId, setExpandedWorkerId] = useState(null);
   const [workerReviews, setWorkerReviews] = useState({});
 
+  const pageRef = useRef(null);
+  const gridRef = useRef(null);
+
+  // GSAP Hero entrance
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.hero-anim', {
+        y: 16,
+        opacity: 0,
+        duration: 0.5,
+        stagger: 0.07,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, pageRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  // GSAP Staggered reveal whenever worker results update
+  useEffect(() => {
+    if (loading || workers.length === 0 || !gridRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.worker-spec-card', {
+        y: 16,
+        opacity: 0,
+        duration: 0.4,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, gridRef);
+
+    return () => ctx.revert();
+  }, [workers, loading, viewMode]);
+
   const toggleReviews = async (workerId) => {
     if (expandedWorkerId === workerId) {
       setExpandedWorkerId(null);
       return;
     }
-    
+
     setExpandedWorkerId(workerId);
     if (!workerReviews[workerId]) {
       try {
@@ -50,14 +92,15 @@ export default function Home() {
   };
 
   useEffect(() => {
-    fetchWorkers(false, null, 25);
+    fetchWorkers(false, null, 25, '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchWorkers = async (isGps = useGps, coords = gpsCoords, rad = radius) => {
+  const fetchWorkers = async (isGps = useGps, coords = gpsCoords, rad = radius, skillOverride = null) => {
     setLoading(true);
+    const activeSkill = skillOverride !== null ? skillOverride : skill;
     try {
-      let url = `/workers?skill=${encodeURIComponent(skill)}`;
+      let url = `/workers?skill=${encodeURIComponent(activeSkill)}`;
       if (isGps && coords?.lat && coords?.lng) {
         url += `&lat=${coords.lat}&lng=${coords.lng}&radius=${rad}`;
       } else if (city) {
@@ -68,7 +111,25 @@ export default function Home() {
     } catch (err) {
       console.error(err);
     } finally {
-      setTimeout(() => setLoading(false), 500);
+      setTimeout(() => setLoading(false), 280);
+    }
+  };
+
+  const handleQuickTrade = (trade) => {
+    const nextSkill = trade === 'All' ? '' : trade;
+    setSkill(nextSkill);
+    fetchWorkers(useGps, gpsCoords, radius, nextSkill);
+  };
+
+  const handleSelectRadarWorker = (worker) => {
+    if (!worker) {
+      setSelectedWorkerId(null);
+      return;
+    }
+    setSelectedWorkerId(worker._id);
+    const el = document.getElementById(`worker-card-${worker._id}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   };
 
@@ -113,18 +174,17 @@ export default function Home() {
     }
   };
 
-
   const logout = () => {
     localStorage.clear();
     navigate('/login');
   };
 
-  const requestJob = async (workerId, skill, amount) => {
+  const requestJob = async (workerId, workerSkill, amount) => {
     setRequestingId(workerId);
     try {
       await API.post('/jobs/request', {
         workerId,
-        skill,
+        skill: workerSkill,
         description: 'Need service',
         amount: amount || 500
       });
@@ -137,351 +197,515 @@ export default function Home() {
     }
   };
 
-  const getAvatarGradient = (name) => {
-    const gradients = [
-      'linear-gradient(135deg, #27272a 0%, #09090b 100%)',
-      'linear-gradient(135deg, #3f3f46 0%, #18181b 100%)',
-      'linear-gradient(135deg, #52525b 0%, #27272a 100%)',
-      'linear-gradient(135deg, #71717a 0%, #3f3f46 100%)',
-      'linear-gradient(135deg, #18181b 0%, #09090b 100%)',
-    ];
-    if (!name) return gradients[0];
-    const charCodeSum = name.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-    return gradients[charCodeSum % gradients.length];
-  };
+  const currentUserId = user?.id || user?._id;
+  const filteredWorkers = workers.filter(w => !currentUserId || String(w.user?._id) !== String(currentUserId));
+  const onlineCount = filteredWorkers.filter(w => w.available).length;
 
   return (
-    <div style={styles.container} className="fade-in">
-      {/* Navbar */}
-      <header className="glass-card" style={styles.navbar}>
-        <div style={styles.logoGroup}>
-          <div style={styles.logoIcon}>SH</div>
-          <span style={styles.logoText}>SkillHire</span>
-        </div>
-
-        <div style={styles.navActions}>
-          {user?.role === 'customer' && (
-            <button className="btn-secondary" onClick={() => navigate('/my-requests')} style={styles.navBtn}>
-              <IconClipboard size={15} color="#e4e4e7" />
-              <span>My Requests</span>
-            </button>
-          )}
-
-          {user?.role === 'worker' && (
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button className="btn-secondary" onClick={() => navigate('/worker-profile')} style={styles.navBtn}>
-                <IconUser size={15} color="#e4e4e7" />
-                <span>My Profile</span>
-              </button>
-              <button className="btn-secondary" onClick={() => navigate('/dashboard')} style={styles.navBtn}>
-                <IconDashboard size={15} color="#e4e4e7" />
-                <span>Dashboard</span>
-              </button>
+    <div ref={pageRef} style={styles.container}>
+      {/* Warm Sticky Navbar */}
+      <header style={styles.navbarWrap}>
+        <div style={styles.navbar}>
+          <div style={styles.logoGroup}>
+            <div style={styles.logoIcon}>SH</div>
+            <div>
+              <span style={styles.logoText}>SkillHire</span>
+              <span className="hide-mobile" style={styles.logoSub}> · Local Skilled Workers</span>
             </div>
-          )}
-
-          {user?.role === 'admin' && (
-            <button className="btn-primary" onClick={() => navigate('/admin')} style={styles.adminNavBtn}>
-              <IconShield size={15} color="#09090b" />
-              <span>Admin Panel</span>
-            </button>
-          )}
-
-
-          <NotificationBell />
-
-          <div style={styles.profileBadge}>
-            <span style={styles.userInitial}>{(user?.name?.[0] || 'U').toUpperCase()}</span>
-            <span style={styles.userName}>Hi, {user?.name}</span>
           </div>
 
-          <button className="btn-secondary" onClick={logout} style={styles.logoutBtn}>
-            Logout <IconArrowRight size={14} color="#e4e4e7" />
-          </button>
+          <div style={styles.navActions}>
+            {user?.role === 'customer' && (
+              <button className="btn-secondary" onClick={() => navigate('/my-requests')} style={styles.navBtn}>
+                <IconClipboard size={16} color="var(--text-primary)" />
+                <span>My Bookings</span>
+              </button>
+            )}
+
+            {user?.role === 'worker' && (
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button className="btn-secondary" onClick={() => navigate('/worker-profile')} style={styles.navBtn}>
+                  <IconUser size={16} color="var(--text-primary)" />
+                  <span>My Profile</span>
+                </button>
+                <button className="btn-secondary" onClick={() => navigate('/dashboard')} style={styles.navBtn}>
+                  <IconDashboard size={16} color="var(--text-primary)" />
+                  <span>Dashboard</span>
+                </button>
+              </div>
+            )}
+
+            {user?.role === 'admin' && (
+              <button className="btn-primary" onClick={() => navigate('/admin')} style={styles.navBtn}>
+                <IconShield size={16} color="#ffffff" />
+                <span>Admin Panel</span>
+              </button>
+            )}
+
+            <ThemeToggle />
+            <NotificationBell />
+
+            <div className="hide-mobile" style={styles.profileBadge}>
+              <span style={styles.userInitial}>{(user?.name?.[0] || 'U').toUpperCase()}</span>
+              <span style={styles.userName}>{user?.name}</span>
+            </div>
+
+            <button className="btn-secondary" onClick={logout} style={styles.navBtn}>
+              <span>Logout</span>
+              <IconArrowRight size={15} color="var(--text-secondary)" />
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section style={styles.heroSection}>
-        <div style={styles.heroGlow}></div>
-        <h1 style={styles.heroTitle}>Find & Book Skilled Workers Near You</h1>
-        <p style={styles.heroSubtitle}>Connect with trusted electricians, plumbers, carpenters & local service providers in seconds.</p>
-
-        {/* Search widget */}
-        <div className="glass-card" style={styles.searchBar}>
-          <div style={styles.searchField}>
-            <span style={styles.fieldIcon}>
-              <IconTool size={18} color="#a1a1aa" />
-            </span>
-            <input
-              type="text"
-              style={styles.searchInput}
-              placeholder="What skill do you need? (e.g. electrician)"
-              value={skill}
-              onChange={e => setSkill(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && fetchWorkers()}
-            />
-          </div>
-          
-          <div style={styles.searchDivider}></div>
-
-          {useGps ? (
-            <div style={styles.gpsActiveField}>
-              <span style={styles.fieldIcon}>
-                <IconLocation size={18} color="#ffffff" />
-              </span>
-              <span style={styles.gpsActiveText}>
-                GPS Active ({gpsCoords ? `${gpsCoords.lat.toFixed(2)}, ${gpsCoords.lng.toFixed(2)}` : 'Locating...'})
-              </span>
-              <div style={styles.radiusPills}>
-                {[5, 10, 25, 50].map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => handleRadiusChange(r)}
-                    style={{
-                      ...styles.radiusPill,
-                      background: radius === r ? '#ffffff' : 'rgba(255, 255, 255, 0.08)',
-                      color: radius === r ? '#09090b' : '#a1a1aa'
-                    }}
-                  >
-                    {r}km
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div style={styles.searchField}>
-              <span style={styles.fieldIcon}>
-                <IconLocation size={18} color="#a1a1aa" />
-              </span>
-              <input
-                type="text"
-                style={styles.searchInput}
-                placeholder="City or location? (e.g. Mumbai)"
-                value={city}
-                onChange={e => setCity(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && fetchWorkers()}
-              />
-            </div>
-          )}
-
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={toggleGpsSearch}
-            disabled={locatingUser}
-            style={{
-              ...styles.gpsToggleBtn,
-              background: useGps ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-              border: useGps ? '1px solid rgba(255, 255, 255, 0.35)' : '1px solid rgba(255, 255, 255, 0.1)'
-            }}
-            title="Search using your current GPS coordinates"
-          >
-            <IconLocation size={15} color={useGps ? "#ffffff" : "#a1a1aa"} />
-            <span>{locatingUser ? 'Locating...' : useGps ? 'GPS On' : 'Near Me'}</span>
-          </button>
-
-          <button className="btn-primary" onClick={() => fetchWorkers()} style={styles.searchBtn}>
-            <IconSearch size={16} color="#09090b" />
-            <span>Search</span>
-          </button>
-        </div>
-      </section>
-
-      {/* Main Content Area */}
+      {/* Split Workspace: Left (Heading + Search + Interactive 3D Map) | Right (Trade Filters + Worker List/Grid) */}
       <main style={styles.mainContent}>
-        {(() => {
-          const currentUserId = user?.id || user?._id;
-          const filteredWorkers = workers.filter(w => !currentUserId || String(w.user?._id) !== String(currentUserId));
+        <div className="split-map-workspace">
+          {/* Left Sticky Column: Heading + Search + Interactive Map */}
+          <aside className="sidebar-sticky" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div>
+              <p className="hero-anim" style={styles.eyebrowText}>
+                {onlineCount} workers available now · Direct call or booking
+              </p>
 
-          return (
-            <>
-              <div style={styles.sectionHeader}>
-                <h2 style={styles.resultsHeading}>
-                  {loading ? 'Searching Workers' : `${filteredWorkers.length} Available Workers`}
-                </h2>
-                <div style={styles.headingUnderline}></div>
+              <h1 className="hero-anim" style={styles.heroTitle}>
+                Find Skilled Local Workers Near You
+              </h1>
+
+              <p className="hero-anim" style={styles.heroSubtitle}>
+                Check hourly rates upfront, call directly, or book in one tap.
+              </p>
+            </div>
+
+            {/* Search Box */}
+            <div className="hero-anim glass-card" style={styles.heroSearchBox}>
+              <div style={styles.heroSearchRow}>
+                <div style={styles.inputBox}>
+                  <IconTool size={16} color="var(--text-secondary)" />
+                  <input
+                    type="text"
+                    style={styles.searchInput}
+                    placeholder="What work? (e.g. Electrician)"
+                    value={skill}
+                    onChange={e => setSkill(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && fetchWorkers()}
+                  />
+                </div>
+
+                {!useGps && (
+                  <div style={styles.inputBox}>
+                    <IconLocation size={16} color="var(--text-secondary)" />
+                    <input
+                      type="text"
+                      style={styles.searchInput}
+                      placeholder="City or Town (e.g. Vadodara)"
+                      value={city}
+                      onChange={e => setCity(e.target.value)}
+                      onKeyDown={e => e.key === 'Enter' && fetchWorkers()}
+                    />
+                  </div>
+                )}
               </div>
 
-              {loading ? (
-                <div style={styles.grid}>
-                  {[1, 2, 3].map(i => (
-                    <div key={i} className="glass-card skeleton-box" style={styles.skeletonCard}>
-                      <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-                        <div style={styles.skeletonAvatar} className="skeleton-box"></div>
-                        <div style={{ flex: 1 }}>
-                          <div style={styles.skeletonTitle} className="skeleton-box"></div>
-                          <div style={styles.skeletonSubtitle} className="skeleton-box"></div>
-                        </div>
-                      </div>
-                      <div style={styles.skeletonText} className="skeleton-box"></div>
-                      <div style={styles.skeletonText} className="skeleton-box"></div>
-                      <div style={styles.skeletonFooter} className="skeleton-box"></div>
-                    </div>
+              <div style={styles.heroGpsRow}>
+                <button className="btn-primary" onClick={() => fetchWorkers()} style={{ flex: 1, whiteSpace: 'nowrap' }}>
+                  <IconSearch size={16} color="#ffffff" />
+                  <span>Find Workers</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={toggleGpsSearch}
+                  disabled={locatingUser}
+                  style={{
+                    padding: '10px 14px',
+                    fontSize: '13.5px',
+                    borderColor: useGps ? 'var(--accent)' : 'var(--border-structural)',
+                    color: useGps ? 'var(--accent)' : 'var(--text-primary)',
+                  }}
+                >
+                  <IconLocation size={15} color={useGps ? 'var(--accent)' : 'var(--text-secondary)'} />
+                  <span>{locatingUser ? 'Locating...' : useGps ? 'GPS On' : 'Near Me'}</span>
+                </button>
+              </div>
+
+              {useGps && (
+                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                  {[5, 10, 25, 50].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => handleRadiusChange(r)}
+                      style={{
+                        ...styles.radiusPill,
+                        flex: 1,
+                        background: radius === r ? 'var(--accent)' : 'var(--bg-inset)',
+                        color: radius === r ? '#ffffff' : 'var(--text-secondary)',
+                        borderColor: radius === r ? 'var(--accent)' : 'var(--border-structural)',
+                      }}
+                    >
+                      {r} km
+                    </button>
                   ))}
                 </div>
-              ) : (
-                <div style={styles.grid}>
-                  {filteredWorkers.map(w => {
-              const bgGradient = getAvatarGradient(w.user?.name);
+              )}
+            </div>
+
+            {/* Interactive 3D Map directly below the hero text & search */}
+            <div className="hero-anim">
+              <LocalRadarCanvas
+                workers={filteredWorkers}
+                radius={radius}
+                useGps={useGps}
+                gpsCoords={gpsCoords}
+                selectedWorkerId={selectedWorkerId}
+                onSelectWorker={handleSelectRadarWorker}
+                canBook={user?.role === 'customer'}
+                requestingId={requestingId}
+                onBookWorker={(w) => requestJob(w._id, w.skills?.[0], w.hourlyRate)}
+              />
+            </div>
+          </aside>
+
+          {/* Right Column: Trade Filters + Worker List/Grid */}
+          <section style={{ minWidth: 0 }}>
+            {/* One-Tap Visual Trade Filter Strip */}
+            <div style={styles.quickFilterStrip}>
+          {QUICK_TRADES.map((trade) => {
+            const isActive = (trade === 'All' && !skill) || skill.toLowerCase() === trade.toLowerCase();
+            return (
+              <button
+                key={trade}
+                type="button"
+                onClick={() => handleQuickTrade(trade)}
+                style={{
+                  ...styles.tradeChip,
+                  background: isActive ? 'var(--accent)' : 'var(--bg-secondary)',
+                  color: isActive ? '#ffffff' : 'var(--text-primary)',
+                  borderColor: isActive ? 'var(--accent)' : 'var(--border-structural)',
+                }}
+              >
+                {trade}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Directory Header */}
+        <div style={styles.sectionHeader}>
+          <div>
+            <h2 style={styles.resultsHeading}>
+              {loading ? 'Searching Workers...' : `${filteredWorkers.length} Workers Available`}
+            </h2>
+            <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+              {useGps ? `Within ${radius} km of your location` : city ? `In ${city}` : 'Across all cities'}
+            </p>
+          </div>
+
+          <div style={styles.viewControls}>
+            {(skill || city || useGps) && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => {
+                  setSkill('');
+                  setCity('');
+                  setUseGps(false);
+                  setSelectedWorkerId(null);
+                  fetchWorkers(false, null, radius, '');
+                }}
+                style={{ padding: '8px 14px', minHeight: '40px', fontSize: '13.5px' }}
+              >
+                Clear Filters
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setViewMode('list')}
+              style={{
+                ...styles.viewBtn,
+                background: viewMode === 'list' ? 'var(--accent)' : 'var(--bg-secondary)',
+                color: viewMode === 'list' ? '#ffffff' : 'var(--text-secondary)',
+              }}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('grid')}
+              style={{
+                ...styles.viewBtn,
+                background: viewMode === 'grid' ? 'var(--accent)' : 'var(--bg-secondary)',
+                color: viewMode === 'grid' ? '#ffffff' : 'var(--text-secondary)',
+              }}
+            >
+              Grid
+            </button>
+          </div>
+        </div>
+
+        {/* Worker Results */}
+        {loading ? (
+          <div className="blueprint-worker-list">
+            {[1, 2, 3].map(i => (
+              <div key={i} className="glass-card skeleton-box" style={{ height: '120px', padding: '20px' }} />
+            ))}
+          </div>
+        ) : (
+          <div
+            ref={gridRef}
+            className={viewMode === 'list' ? 'blueprint-worker-list' : 'blueprint-worker-grid'}
+          >
+            {filteredWorkers.map((w) => {
+              const isHighlighted = selectedWorkerId === w._id;
               return (
-                <div key={w._id} className="glass-card" style={styles.workerCard}>
-                  {/* Card Header */}
-                  <div style={styles.cardHeader}>
-                    <div style={{ ...styles.avatar, background: bgGradient }}>
-                      {(w.user?.name?.[0] || 'W').toUpperCase()}
-                    </div>
-                    <div style={styles.workerInfo}>
-                      <h3 style={styles.workerName}>{w.user?.name}</h3>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                        <p style={styles.workerCity}>
-                          <IconLocation size={14} color="#a1a1aa" /> {w.city}
-                        </p>
-                        {w.distanceKm !== undefined && (
-                          <span style={styles.distanceBadge}>
-                            📍 {w.distanceKm} km away
-                          </span>
-                        )}
-                      </div>
-                      <div style={styles.cardRating}>
-                        {w.numReviews > 0 ? (
-                          <>
-                            <IconStar size={13} color="#ffffff" fill="#ffffff" />
-                            <span style={styles.ratingVal}>{w.averageRating}</span>
-                            <span style={styles.ratingCount}>({w.numReviews})</span>
-                          </>
-                        ) : (
-                          <span style={styles.noRating}>
-                            <IconStar size={13} color="#71717a" /> No ratings yet
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Skills tags */}
-                  <div style={styles.skillsRow}>
-                    {w.skills.map(s => (
-                      <span key={s} style={styles.skillTag}>{s}</span>
-                    ))}
-                  </div>
-
-                  {/* Experience and Rate */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <p style={{ ...styles.exp, margin: 0 }}>
-                      <IconStar size={13} color="#a1a1aa" fill="#a1a1aa" /> <strong>{w.experience} years</strong> exp
-                    </p>
-                    <span style={styles.rateBadge}>₹{w.hourlyRate || 350}/hr</span>
-                  </div>
-                  <p style={styles.bio}>{w.bio || 'Professional skilled worker offering quality services at reasonable rates.'}</p>
-
-                  {/* Footer status & details */}
-                  <div style={styles.cardFooter}>
-                    <div style={styles.statusBlock}>
-                      <span
-                        style={{
-                          ...styles.statusPulse,
-                          background: w.available ? '#ffffff' : '#52525b'
-                        }}
-                        className={w.available ? 'pulse-active' : ''}
-                      ></span>
-                      <span
-                        style={{
-                          fontSize: '13px',
-                          fontWeight: '600',
-                          color: w.available ? '#ffffff' : '#a1a1aa'
-                        }}
-                      >
-                        {w.available ? 'Available' : 'Busy'}
-                      </span>
-                    </div>
-
-                    <span style={styles.phone}>
-                      <IconPhone size={13} color="#a1a1aa" /> {w.phone}
-                    </span>
-                  </div>
-
-                  {/* Customer Booking Option */}
-                  {user?.role === 'customer' && user?.id !== w.user?._id && (
-                    <button
-                      className="btn-primary"
-                      style={styles.bookBtn}
-                      onClick={() => requestJob(w._id, w.skills[0], w.hourlyRate)}
-                      disabled={requestingId === w._id}
-                    >
-                      {requestingId === w._id ? (
-                        <span style={styles.btnSpinner}></span>
-                      ) : (
-                        `Hire (${w.skills[0] || 'Service'})`
-                      )}
-                    </button>
-                  )}
-
-                  {/* Reviews Toggle Button */}
-                  <button
-                    className="btn-secondary"
-                    style={styles.toggleReviewsBtn}
-                    onClick={() => toggleReviews(w._id)}
-                  >
-                    {expandedWorkerId === w._id ? 'Hide Reviews ▴' : `Read Reviews (${w.numReviews}) ▾`}
-                  </button>
-
-                  {/* Expanded Reviews list */}
-                  {expandedWorkerId === w._id && (
-                    <div style={styles.reviewsListContainer} className="slide-up">
-                      <h4 style={styles.reviewsListTitle}>Customer Feedback</h4>
-                      {!workerReviews[w._id] ? (
-                        <div style={styles.reviewsLoader}>
-                          <span style={styles.btnSpinner}></span>
-                        </div>
-                      ) : workerReviews[w._id].length === 0 ? (
-                        <p style={styles.noReviewsText}>No feedback comments written yet.</p>
-                      ) : (
-                        <div style={styles.reviewsScroll}>
-                          {workerReviews[w._id].map(rev => (
-                            <div key={rev._id} style={styles.reviewItem}>
-                              <div style={styles.reviewItemHeader}>
-                                <span style={styles.reviewItemAuthor}>{rev.customer?.name}</span>
-                                <div style={styles.reviewItemStars}>
-                                  {Array.from({ length: 5 }).map((_, idx) => (
-                                    <IconStar
-                                      key={idx}
-                                      size={11}
-                                      color={idx < rev.rating ? '#ffffff' : '#3f3f46'}
-                                      fill={idx < rev.rating ? '#ffffff' : 'none'}
-                                    />
-                                  ))}
-                                </div>
-                              </div>
-                              {rev.comment && <p style={styles.reviewItemComment}>"{rev.comment}"</p>}
+                <article
+                  key={w._id}
+                  id={`worker-card-${w._id}`}
+                  className="glass-card worker-spec-card"
+                  style={{
+                    ...(viewMode === 'list' ? styles.workerRowCard : styles.workerGridCard),
+                    borderColor: isHighlighted ? 'var(--accent)' : 'var(--border-structural)',
+                    boxShadow: isHighlighted ? '0 0 0 2px var(--accent-glow)' : undefined,
+                  }}
+                >
+                  {viewMode === 'list' ? (
+                    <>
+                      {/* Top Row: Identity on left | Availability & Rate on right */}
+                      <div style={styles.listTopRow}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: 1 }}>
+                          <div style={styles.avatar}>
+                            {((w.user?.name?.trim() || 'W')[0]).toUpperCase()}
+                          </div>
+                          <div style={{ minWidth: 0 }}>
+                            <h3 style={styles.workerName}>{w.user?.name?.trim() || 'Local Worker'}</h3>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
+                              <span style={styles.workerCity}>
+                                <IconLocation size={14} color="var(--text-secondary)" /> {w.city}
+                              </span>
+                              {w.distanceKm !== undefined && (
+                                <span style={styles.distanceBadge}>
+                                  {w.distanceKm} km away
+                                </span>
+                              )}
+                              <span style={{ color: 'var(--text-secondary)', fontSize: '13.5px', whiteSpace: 'nowrap' }}>
+                                · {w.experience} yrs exp
+                              </span>
                             </div>
-                          ))}
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', flexShrink: 0 }}>
+                          <span
+                            style={{
+                              ...styles.statusBadge,
+                              color: w.available ? 'var(--success)' : 'var(--text-muted)',
+                              background: w.available ? 'var(--success-bg)' : 'var(--bg-inset)',
+                              borderColor: w.available ? 'rgba(22, 163, 74, 0.35)' : 'var(--border-structural)',
+                            }}
+                          >
+                            ● {w.available ? 'Available' : 'Busy'}
+                          </span>
+
+                          <div style={{ textAlign: 'right' }}>
+                            <div style={styles.rateValue}>
+                              ₹{w.hourlyRate || 350}<small style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-secondary)' }}>/hr</small>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px', marginTop: '2px' }}>
+                              <IconStar size={13} color="var(--accent)" fill={w.numReviews > 0 ? 'var(--accent)' : 'none'} />
+                              <span style={{ color: 'var(--text-secondary)', fontSize: '13px', fontWeight: 600 }}>
+                                {w.numReviews > 0 ? `${w.averageRating} (${w.numReviews})` : 'New'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bottom Row: Skills & Bio on left | Actions on right */}
+                      <div style={styles.listBottomRow}>
+                        <div style={{ minWidth: 0, flex: '1 1 240px' }}>
+                          <div style={styles.skillsRow}>
+                            {w.skills.map(s => (
+                              <span key={s} style={styles.skillTag}>{s}</span>
+                            ))}
+                          </div>
+                          <p style={{ ...styles.bio, marginTop: '6px' }}>
+                            {w.bio && w.bio.trim() !== '.' ? w.bio : 'Available for local home and shop repairs.'}
+                          </p>
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
+                          {user?.role === 'customer' && user?.id !== w.user?._id && (
+                            <button
+                              className="btn-primary"
+                              style={{ padding: '10px 18px', fontSize: '14px', whiteSpace: 'nowrap' }}
+                              onClick={() => requestJob(w._id, w.skills[0], w.hourlyRate)}
+                              disabled={requestingId === w._id}
+                            >
+                              {requestingId === w._id ? <span style={styles.btnSpinner} /> : 'Book Now'}
+                            </button>
+                          )}
+                          {w.phone && (
+                            <a
+                              href={`tel:${w.phone}`}
+                              className="btn-secondary"
+                              style={{ padding: '10px 14px', fontSize: '14px', textDecoration: 'none', whiteSpace: 'nowrap' }}
+                            >
+                              <IconPhone size={15} color="var(--accent)" />
+                              <span>Call</span>
+                            </a>
+                          )}
+                          <button
+                            className="btn-secondary"
+                            style={{ padding: '10px 14px', fontSize: '14px', whiteSpace: 'nowrap' }}
+                            onClick={() => toggleReviews(w._id)}
+                          >
+                            {expandedWorkerId === w._id ? 'Hide Reviews ▴' : `Reviews (${w.numReviews})`}
+                          </button>
+                        </div>
+                      </div>
+
+                      {expandedWorkerId === w._id && (
+                        <div style={styles.reviewsListContainer} className="slide-up">
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                            <h4 style={styles.reviewsListTitle}>Customer Reviews</h4>
+                            <span style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>Phone: {w.phone}</span>
+                          </div>
+                          {!workerReviews[w._id] ? (
+                            <div style={styles.reviewsLoader}><span style={styles.btnSpinner} /></div>
+                          ) : workerReviews[w._id].length === 0 ? (
+                            <p style={styles.noReviewsText}>No reviews written yet.</p>
+                          ) : (
+                            <div style={styles.reviewsScroll}>
+                              {workerReviews[w._id].map(rev => (
+                                <div key={rev._id} style={styles.reviewItem}>
+                                  <div style={styles.reviewItemHeader}>
+                                    <span style={styles.reviewItemAuthor}>{rev.customer?.name}</span>
+                                    <div style={styles.reviewItemStars}>
+                                      {Array.from({ length: 5 }).map((_, idx) => (
+                                        <IconStar
+                                          key={idx}
+                                          size={12}
+                                          color={idx < rev.rating ? 'var(--accent)' : 'var(--border-strong)'}
+                                          fill={idx < rev.rating ? 'var(--accent)' : 'none'}
+                                        />
+                                      ))}
+                                    </div>
+                                  </div>
+                                  {rev.comment && <p style={styles.reviewItemComment}>"{rev.comment}"</p>}
+                                </div>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       )}
-                    </div>
+                    </>
+                  ) : (
+                    <>
+                      {/* Grid Card Mode */}
+                      <div style={styles.specTopStrip}>
+                        <span
+                          style={{
+                            ...styles.statusBadge,
+                            color: w.available ? 'var(--success)' : 'var(--text-muted)',
+                            background: w.available ? 'var(--success-bg)' : 'var(--bg-inset)',
+                            borderColor: w.available ? 'rgba(21, 128, 61, 0.35)' : 'var(--border-structural)',
+                          }}
+                        >
+                          ● {w.available ? 'Available' : 'Busy'}
+                        </span>
+                        <span style={styles.rateValue}>₹{w.hourlyRate || 350}/hr</span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={styles.avatar}>{((w.user?.name?.trim() || 'W')[0]).toUpperCase()}</div>
+                        <div style={{ minWidth: 0 }}>
+                          <h3 style={styles.workerName}>{w.user?.name?.trim() || 'Local Worker'}</h3>
+                          <span style={styles.workerCity}>
+                            <IconLocation size={14} color="var(--text-secondary)" /> {w.city}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div style={styles.skillsRow}>
+                        {w.skills.map(s => (
+                          <span key={s} style={styles.skillTag}>{s}</span>
+                        ))}
+                      </div>
+
+                      <p style={styles.bio}>
+                        {w.bio || 'Available for local home and shop repairs.'}
+                      </p>
+
+                      <div style={styles.metricsRow}>
+                        <span style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>
+                          {w.experience} yrs exp
+                        </span>
+                        <a href={`tel:${w.phone}`} style={{ fontSize: '13.5px', color: 'var(--accent)', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                          <IconPhone size={13} color="var(--accent)" /> {w.phone}
+                        </a>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: '8px', marginTop: 'auto', flexWrap: 'wrap' }}>
+                        {user?.role === 'customer' && user?.id !== w.user?._id && (
+                          <button
+                            className="btn-primary"
+                            style={{ flex: 1, padding: '10px 14px', fontSize: '14px' }}
+                            onClick={() => requestJob(w._id, w.skills[0], w.hourlyRate)}
+                            disabled={requestingId === w._id}
+                          >
+                            {requestingId === w._id ? <span style={styles.btnSpinner} /> : 'Book Now'}
+                          </button>
+                        )}
+                        <button
+                          className="btn-secondary"
+                          style={{ flex: user?.role === 'customer' ? '0 0 auto' : 1, padding: '10px 14px', fontSize: '14px' }}
+                          onClick={() => toggleReviews(w._id)}
+                        >
+                          {expandedWorkerId === w._id ? 'Hide ▴' : `Reviews (${w.numReviews})`}
+                        </button>
+                      </div>
+
+                      {expandedWorkerId === w._id && (
+                        <div style={styles.reviewsListContainer} className="slide-up">
+                          {!workerReviews[w._id] ? (
+                            <div style={styles.reviewsLoader}><span style={styles.btnSpinner} /></div>
+                          ) : workerReviews[w._id].length === 0 ? (
+                            <p style={styles.noReviewsText}>No reviews written yet.</p>
+                          ) : (
+                            <div style={styles.reviewsScroll}>
+                              {workerReviews[w._id].map(rev => (
+                                <div key={rev._id} style={styles.reviewItem}>
+                                  <div style={styles.reviewItemHeader}>
+                                    <span style={styles.reviewItemAuthor}>{rev.customer?.name}</span>
+                                  </div>
+                                  {rev.comment && <p style={styles.reviewItemComment}>"{rev.comment}"</p>}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </>
                   )}
-                </div>
+                </article>
               );
             })}
           </div>
         )}
 
-        {filteredWorkers.length === 0 && !loading && (
-          <div className="glass-card" style={styles.emptyContainer}>
-            <div style={styles.emptyIcon}>
-              <IconSearch size={48} color="#71717a" />
-            </div>
-            <h3 style={styles.emptyTitle}>No Matching Workers Found</h3>
-            <p style={styles.emptySubtitle}>Try adjusting your search filters or inputting a different skill or city.</p>
-            <button className="btn-secondary" onClick={() => { setSkill(''); setCity(''); fetchWorkers(); }} style={{ marginTop: '16px' }}>
-              Clear Search Filters
-            </button>
-          </div>
-        )}
-            </>
-          );
-        })()}
+            {filteredWorkers.length === 0 && !loading && (
+              <div className="glass-card" style={styles.emptyContainer}>
+                <IconSearch size={38} color="var(--text-muted)" />
+                <h3 style={{ fontSize: '19px' }}>No Workers Found</h3>
+                <p style={{ fontSize: '15px', color: 'var(--text-secondary)' }}>
+                  Try clearing your filters or searching in a nearby city.
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
       </main>
     </div>
   );
@@ -490,544 +714,422 @@ export default function Home() {
 const styles = {
   container: {
     minHeight: '100vh',
-    background: 'var(--bg-primary)',
-    paddingBottom: '80px'
+    paddingBottom: '90px',
+  },
+  navbarWrap: {
+    borderBottom: '1px solid var(--border-structural)',
+    background: 'var(--nav-bg)',
+    backdropFilter: 'blur(12px)',
+    position: 'sticky',
+    top: 0,
+    zIndex: 1000,
   },
   navbar: {
+    maxWidth: '1280px',
+    margin: '0 auto',
+    padding: '12px 20px',
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: '12px 30px',
-    margin: '20px auto',
-    maxWidth: '1200px',
-    width: 'calc(100% - 40px)',
-    borderRadius: '16px',
-    position: 'relative',
-    zIndex: 1000
+    gap: '12px',
+    flexWrap: 'wrap',
   },
   logoGroup: {
     display: 'flex',
     alignItems: 'center',
-    gap: '10px'
+    gap: '10px',
   },
   logoIcon: {
-    width: '36px',
-    height: '36px',
-    borderRadius: '8px',
-    background: 'linear-gradient(135deg, #ffffff 0%, #52525b 100%)',
-    color: '#09090b',
+    width: '38px',
+    height: '38px',
+    borderRadius: '10px',
+    background: 'var(--accent)',
+    color: '#ffffff',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '16px',
+    fontSize: '15px',
     fontWeight: '800',
-    fontFamily: 'var(--font-heading)'
+    fontFamily: 'var(--font-heading)',
   },
   logoText: {
     fontFamily: 'var(--font-heading)',
     fontSize: '20px',
     fontWeight: '800',
-    background: 'linear-gradient(135deg, #fff 40%, var(--text-secondary) 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    letterSpacing: '-0.02em'
+    color: 'var(--text-primary)',
+  },
+  logoSub: {
+    color: 'var(--text-secondary)',
+    fontSize: '13.5px',
   },
   navActions: {
     display: 'flex',
     alignItems: 'center',
-    gap: '16px'
+    gap: '8px',
+    flexWrap: 'wrap',
   },
   navBtn: {
-    padding: '8px 16px',
-    fontSize: '13px',
-    height: '36px',
-    borderRadius: '8px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px'
-  },
-  adminNavBtn: {
-    padding: '8px 16px',
-    fontSize: '13px',
-    height: '36px',
-    borderRadius: '8px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    boxShadow: '0 2px 10px rgba(255, 255, 255, 0.2)'
+    padding: '8px 14px',
+    fontSize: '14px',
   },
   profileBadge: {
     display: 'flex',
     alignItems: 'center',
     gap: '8px',
-    background: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(255, 255, 255, 0.08)',
-    padding: '4px 12px 4px 6px',
-    borderRadius: '30px',
-    height: '36px'
+    padding: '5px 12px 5px 5px',
+    background: 'var(--bg-secondary)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '10px',
   },
   userInitial: {
-    width: '26px',
-    height: '26px',
-    borderRadius: '50%',
-    background: '#ffffff',
-    color: '#09090b',
+    width: '28px',
+    height: '28px',
+    borderRadius: '7px',
+    background: 'var(--accent-subtle)',
+    color: 'var(--accent)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '12px',
-    fontWeight: '700'
+    fontWeight: '700',
+    fontSize: '13px',
+    fontFamily: 'var(--font-heading)',
   },
   userName: {
-    fontSize: '13px',
-    fontWeight: '500',
-    color: 'var(--text-primary)'
+    fontSize: '14px',
+    fontWeight: '600',
+    color: 'var(--text-primary)',
   },
-  logoutBtn: {
-    padding: '8px 16px',
-    fontSize: '13px',
-    height: '36px',
-    borderRadius: '8px',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    color: '#e4e4e7',
-    background: 'rgba(255, 255, 255, 0.04)',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px'
+  heroWrap: {
+    borderBottom: '1px solid var(--border-structural)',
+    background: 'linear-gradient(180deg, var(--bg-tertiary) 0%, var(--bg-primary) 100%)',
+    padding: '36px 20px 40px',
   },
-  heroSection: {
-    textAlign: 'center',
-    padding: '60px 20px 80px',
-    position: 'relative',
-    maxWidth: '900px',
+  heroInner: {
+    maxWidth: '1280px',
     margin: '0 auto',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center'
   },
-  heroGlow: {
-    position: 'absolute',
-    width: '500px',
-    height: '200px',
-    background: 'radial-gradient(ellipse, rgba(255, 255, 255, 0.08) 0%, transparent 60%)',
-    top: '20%',
-    zIndex: -1
+  eyebrowText: {
+    color: 'var(--success)',
+    fontSize: '14px',
+    fontWeight: '600',
+    marginBottom: '10px',
   },
   heroTitle: {
-    fontSize: '42px',
-    fontWeight: '800',
-    lineHeight: '1.2',
-    background: 'linear-gradient(135deg, #ffffff 40%, #a1a1aa 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    marginBottom: '14px',
-    fontFamily: 'var(--font-heading)'
+    fontSize: 'clamp(26px, 3vw, 34px)',
+    lineHeight: 1.15,
+    marginBottom: '8px',
   },
   heroSubtitle: {
+    fontSize: '15px',
+    lineHeight: 1.55,
     color: 'var(--text-secondary)',
-    fontSize: '16px',
-    maxWidth: '600px',
-    lineHeight: '1.6',
-    marginBottom: '40px'
   },
-  searchBar: {
+  heroSearchBox: {
+    padding: '12px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+  },
+  heroSearchRow: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+  },
+  heroGpsRow: {
     display: 'flex',
     alignItems: 'center',
+    gap: '10px',
+    flexWrap: 'wrap',
+  },
+  inputBox: {
     width: '100%',
-    padding: '8px 10px',
-    borderRadius: '50px',
-    background: 'rgba(18, 18, 21, 0.85)',
-    boxShadow: '0 10px 40px rgba(0, 0, 0, 0.5)',
-    border: '1px solid rgba(255, 255, 255, 0.1)'
-  },
-  searchField: {
     display: 'flex',
     alignItems: 'center',
-    flex: 1,
-    padding: '0 16px',
-    gap: '10px'
-  },
-  fieldIcon: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    opacity: 0.9
+    gap: '8px',
+    padding: '9px 12px',
+    minHeight: '44px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '10px',
   },
   searchInput: {
     background: 'transparent',
     border: 'none',
-    color: 'var(--text-primary)',
-    fontSize: '14px',
-    width: '100%',
     outline: 'none',
-    fontFamily: 'var(--font-body)'
-  },
-  searchDivider: {
-    width: '1px',
-    height: '30px',
-    background: 'rgba(255, 255, 255, 0.1)'
-  },
-  gpsActiveField: {
-    display: 'flex',
-    alignItems: 'center',
-    flex: 1,
-    padding: '0 16px',
-    gap: '10px',
-    flexWrap: 'nowrap'
-  },
-  gpsActiveText: {
-    fontSize: '13px',
-    color: '#ffffff',
-    fontWeight: '600',
-    whiteSpace: 'nowrap'
-  },
-  radiusPills: {
-    display: 'flex',
-    gap: '6px',
-    alignItems: 'center',
-    marginLeft: 'auto'
+    color: 'var(--text-primary)',
+    fontSize: '15px',
+    width: '100%',
+    fontFamily: 'var(--font-body)',
   },
   radiusPill: {
-    padding: '4px 10px',
-    borderRadius: '20px',
-    fontSize: '11px',
-    fontWeight: '700',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease'
-  },
-  gpsToggleBtn: {
-    borderRadius: '30px',
-    padding: '10px 18px',
-    height: '42px',
+    padding: '6px 12px',
     fontSize: '13px',
-    marginRight: '6px',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
+    fontWeight: 600,
+    border: '1px solid',
+    borderRadius: '8px',
     cursor: 'pointer',
-    transition: 'all 0.2s ease'
-  },
-  searchBtn: {
-    borderRadius: '30px',
-    padding: '12px 28px',
-    height: '46px',
-    fontSize: '14px'
   },
   mainContent: {
-    maxWidth: '1200px',
+    maxWidth: '1280px',
     margin: '0 auto',
-    padding: '0 20px'
+    padding: '28px 20px 0',
   },
-  sectionHeader: {
-    marginBottom: '32px'
-  },
-  resultsHeading: {
-    fontSize: '22px',
-    fontFamily: 'var(--font-heading)',
-    fontWeight: '700',
-    color: 'var(--text-primary)'
-  },
-  headingUnderline: {
-    width: '40px',
-    height: '3px',
-    background: '#ffffff',
-    borderRadius: '2px',
-    marginTop: '6px'
-  },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))',
-    gap: '24px'
-  },
-  workerCard: {
-    padding: '24px',
+  stepCard: {
+    padding: '16px 18px',
     display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    minHeight: '280px',
-    borderRadius: '16px'
+    alignItems: 'flex-start',
+    gap: '14px',
   },
-  cardHeader: {
-    display: 'flex',
-    gap: '16px',
-    alignItems: 'center',
-    marginBottom: '16px'
-  },
-  avatar: {
-    width: '56px',
-    height: '56px',
-    borderRadius: '14px',
-    color: '#fff',
+  stepNumber: {
+    width: '32px',
+    height: '32px',
+    borderRadius: '50%',
+    background: 'var(--accent-subtle)',
+    color: 'var(--accent)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
+    fontWeight: '800',
+    fontSize: '15px',
+    fontFamily: 'var(--font-heading)',
+    flexShrink: 0,
+  },
+  quickFilterStrip: {
+    display: 'flex',
+    gap: '8px',
+    overflowX: 'auto',
+    paddingBottom: '14px',
+    marginBottom: '14px',
+    borderBottom: '1px solid var(--border-structural)',
+  },
+  tradeChip: {
+    padding: '10px 18px',
+    minHeight: '44px',
+    fontSize: '14.5px',
+    fontWeight: '600',
+    fontFamily: 'var(--font-body)',
+    border: '1px solid',
+    borderRadius: '24px',
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+    flexShrink: 0,
+  },
+  sectionHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '18px',
+    flexWrap: 'wrap',
+    gap: '12px',
+  },
+  resultsHeading: {
     fontSize: '22px',
+  },
+  viewControls: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '6px',
+  },
+  viewBtn: {
+    padding: '8px 14px',
+    minHeight: '40px',
+    fontSize: '13.5px',
+    fontWeight: 600,
+    border: '1px solid var(--border-structural)',
+    borderRadius: '8px',
+    cursor: 'pointer',
+  },
+  workerRowCard: {
+    padding: '18px 20px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+  },
+  workerGridCard: {
+    padding: '20px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '14px',
+  },
+  listTopRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '14px',
+    flexWrap: 'wrap',
+  },
+  listBottomRow: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    gap: '14px',
+    flexWrap: 'wrap',
+    paddingTop: '12px',
+    borderTop: '1px solid var(--border-structural)',
+  },
+  specTopStrip: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingBottom: '10px',
+    borderBottom: '1px dashed var(--border-structural)',
+  },
+  statusBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '5px',
+    whiteSpace: 'nowrap',
+    padding: '4px 10px',
+    borderRadius: '20px',
+    border: '1px solid',
+    fontSize: '12.5px',
+    fontWeight: '600',
+  },
+  avatar: {
+    width: '48px',
+    height: '48px',
+    borderRadius: '12px',
+    background: 'var(--accent-subtle)',
+    border: '1px solid var(--border-structural)',
+    color: 'var(--accent)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    fontSize: '19px',
     fontWeight: '800',
     fontFamily: 'var(--font-heading)',
-    boxShadow: '0 4px 12px rgba(0,0,0,0.3)',
-    border: '1px solid rgba(255, 255, 255, 0.1)'
-  },
-  workerInfo: {
-    flex: 1
+    flexShrink: 0,
   },
   workerName: {
     fontSize: '18px',
     fontWeight: '700',
-    color: '#fff',
-    marginBottom: '2px'
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   },
   workerCity: {
-    fontSize: '13px',
-    color: 'var(--text-secondary)',
-    display: 'flex',
+    display: 'inline-flex',
     alignItems: 'center',
-    gap: '4px'
+    gap: '4px',
+    fontSize: '14px',
+    color: 'var(--text-secondary)',
   },
   distanceBadge: {
-    fontSize: '11px',
-    fontWeight: '700',
-    color: '#09090b',
-    background: '#ffffff',
-    borderRadius: '12px',
     padding: '2px 8px',
-    boxShadow: '0 2px 8px rgba(255, 255, 255, 0.2)'
+    background: 'var(--accent-subtle)',
+    border: '1px solid var(--accent)',
+    color: 'var(--accent)',
+    borderRadius: '12px',
+    fontSize: '12px',
+    fontWeight: 600,
+  },
+  rateValue: {
+    fontFamily: 'var(--font-heading)',
+    fontSize: '19px',
+    fontWeight: '800',
+    color: 'var(--text-primary)',
   },
   skillsRow: {
     display: 'flex',
     flexWrap: 'wrap',
-    gap: '8px',
-    marginBottom: '16px'
+    gap: '6px',
   },
   skillTag: {
-    background: 'rgba(255, 255, 255, 0.06)',
-    border: '1px solid rgba(255, 255, 255, 0.12)',
-    color: '#e4e4e7',
-    padding: '4px 12px',
-    borderRadius: '20px',
-    fontSize: '11px',
-    fontWeight: '600',
-    letterSpacing: '0.02em'
-  },
-  exp: {
+    padding: '4px 10px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '8px',
+    color: 'var(--text-primary)',
     fontSize: '13px',
-    color: 'var(--text-secondary)',
-    marginBottom: '10px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '6px'
+    fontWeight: '500',
   },
   bio: {
-    fontSize: '13px',
-    color: 'var(--text-muted)',
-    lineHeight: '1.5',
-    marginBottom: '20px',
+    fontSize: '14.5px',
+    lineHeight: 1.55,
+    color: 'var(--text-secondary)',
     display: '-webkit-box',
-    WebkitLineClamp: 3,
+    WebkitLineClamp: 2,
     WebkitBoxOrient: 'vertical',
-    overflow: 'hidden'
+    overflow: 'hidden',
   },
-  cardFooter: {
+  metricsRow: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-    paddingTop: '16px',
-    marginTop: 'auto'
-  },
-  statusBlock: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '8px'
-  },
-  statusPulse: {
-    width: '8px',
-    height: '8px',
-    borderRadius: '50%'
-  },
-  phone: {
-    fontSize: '13px',
-    color: 'var(--text-secondary)',
-    fontWeight: '500',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '4px'
-  },
-  bookBtn: {
-    width: '100%',
-    marginTop: '16px',
-    height: '40px',
-    fontSize: '13px',
-    borderRadius: '8px'
-  },
-  rateBadge: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    padding: '4px 10px',
-    borderRadius: '12px',
-    backgroundColor: 'rgba(255, 255, 255, 0.08)',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    color: '#ffffff',
-    fontSize: '12px',
-    fontWeight: '600'
-  },
-  emptyContainer: {
-    padding: '60px 40px',
-    textAlign: 'center',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    borderRadius: '16px',
-    maxWidth: '500px',
-    margin: '40px auto 0'
-  },
-  emptyIcon: {
-    marginBottom: '16px',
-    opacity: 0.9,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-  emptyTitle: {
-    fontSize: '20px',
-    fontWeight: '700',
-    marginBottom: '6px'
-  },
-  emptySubtitle: {
-    color: 'var(--text-secondary)',
-    fontSize: '14px',
-    lineHeight: '1.5'
-  },
-  skeletonCard: {
-    padding: '24px',
-    minHeight: '280px',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    borderRadius: '16px'
-  },
-  skeletonAvatar: {
-    width: '56px',
-    height: '56px',
-    borderRadius: '14px'
-  },
-  skeletonTitle: {
-    height: '18px',
-    width: '120px',
-    marginBottom: '6px'
-  },
-  skeletonSubtitle: {
-    height: '12px',
-    width: '80px'
-  },
-  skeletonText: {
-    height: '14px',
-    width: '100%',
-    marginTop: '16px'
-  },
-  skeletonFooter: {
-    height: '24px',
-    width: '100%',
-    marginTop: '20px'
+    padding: '10px 12px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '10px',
+    flexWrap: 'wrap',
+    gap: '8px',
   },
   btnSpinner: {
-    display: 'inline-block',
-    width: '16px',
-    height: '16px',
-    border: '2px solid rgba(0,0,0,0.3)',
-    borderTopColor: '#000',
+    width: '14px',
+    height: '14px',
+    border: '2px solid rgba(255,255,255,0.3)',
+    borderTopColor: '#ffffff',
     borderRadius: '50%',
-    animation: 'spin 0.8s linear infinite'
-  },
-  cardRating: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '4px',
-    marginTop: '4px',
-    fontSize: '13px'
-  },
-  ratingVal: {
-    fontWeight: '700',
-    color: '#fff'
-  },
-  ratingCount: {
-    color: 'var(--text-muted)',
-    fontSize: '11px'
-  },
-  noRating: {
-    fontSize: '12px',
-    color: 'var(--text-muted)',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '4px'
-  },
-  toggleReviewsBtn: {
-    width: '100%',
-    height: '36px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    marginTop: '12px',
-    background: 'rgba(255,255,255,0.03)',
-    border: '1px solid rgba(255,255,255,0.06)',
-    color: 'var(--text-secondary)'
+    animation: 'spin 0.8s linear infinite',
+    display: 'inline-block',
   },
   reviewsListContainer: {
-    marginTop: '16px',
-    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-    paddingTop: '16px',
-    textAlign: 'left'
+    marginTop: '6px',
+    paddingTop: '14px',
+    borderTop: '1px solid var(--border-structural)',
   },
   reviewsListTitle: {
-    fontSize: '11px',
-    fontWeight: '700',
-    color: 'var(--text-muted)',
-    marginBottom: '10px',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em'
+    color: 'var(--text-primary)',
+    fontSize: '14.5px',
+    fontWeight: 700,
   },
   reviewsLoader: {
     display: 'flex',
     justifyContent: 'center',
-    padding: '10px 0'
+    padding: '10px',
   },
   noReviewsText: {
-    fontSize: '13px',
+    fontSize: '14px',
     color: 'var(--text-muted)',
-    fontStyle: 'italic'
   },
   reviewsScroll: {
-    maxHeight: '150px',
-    overflowY: 'auto',
     display: 'flex',
     flexDirection: 'column',
-    gap: '10px',
-    paddingRight: '6px'
+    gap: '8px',
+    maxHeight: '180px',
+    overflowY: 'auto',
   },
   reviewItem: {
-    background: 'rgba(255, 255, 255, 0.02)',
-    border: '1px solid rgba(255, 255, 255, 0.04)',
-    borderRadius: '6px',
-    padding: '8px 10px'
+    padding: '12px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '10px',
   },
   reviewItemHeader: {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: '4px'
+    marginBottom: '4px',
   },
   reviewItemAuthor: {
-    fontSize: '12px',
+    fontSize: '13.5px',
     fontWeight: '600',
-    color: 'var(--text-primary)'
+    color: 'var(--text-primary)',
   },
   reviewItemStars: {
     display: 'flex',
-    gap: '2px'
+    gap: '2px',
   },
   reviewItemComment: {
-    fontSize: '12px',
+    fontSize: '13.5px',
     color: 'var(--text-secondary)',
     fontStyle: 'italic',
-    lineHeight: '1.4'
-  }
+  },
+  emptyContainer: {
+    padding: '48px 24px',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '10px',
+  },
 };

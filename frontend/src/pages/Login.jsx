@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
 import API from '../api/axios';
 import { useNavigate, Link } from 'react-router-dom';
+import BlueprintCanvas from '../components/BlueprintCanvas';
+import ThemeToggle from '../components/ThemeToggle';
 import { IconAlertTriangle } from '../components/Icons';
 
 export default function Login() {
@@ -8,6 +11,21 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const pageRef = useRef(null);
+
+  useEffect(() => {
+    const ctx = gsap.context(() => {
+      gsap.from('.auth-anim', {
+        y: 20,
+        opacity: 0,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    }, pageRef);
+    return () => ctx.revert();
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -30,201 +48,258 @@ export default function Login() {
   };
 
   return (
-    <div style={styles.container} className="fade-in">
-      {/* Background ambient light blobs */}
-      <div style={styles.blob1}></div>
-      <div style={styles.blob2}></div>
-      
-      <div className="glass-card slide-up" style={styles.card}>
-        <div style={styles.header}>
-          <div style={styles.logoBadge}>SH</div>
-          <h2 style={styles.title}>SkillHire</h2>
-          <p style={styles.subtitle}>Welcome back! Please login to your account</p>
+    <div ref={pageRef} className="auth-split-layout">
+      {/* Left Brand / WebGL Panel */}
+      <div style={styles.brandPanel}>
+        <BlueprintCanvas />
+        <div style={styles.brandInner}>
+          <div style={styles.logoGroup}>
+            <div style={styles.logoBadge}>SH</div>
+            <span style={styles.logoText}>SKILLHIRE</span>
+          </div>
+
+          <div style={{ marginTop: 'auto', marginBottom: 'auto', padding: '40px 0' }}>
+            <div className="auth-anim" style={styles.eyebrow}>
+              <span style={styles.eyebrowDot} />
+              <span style={{ fontSize: '13px', fontWeight: 600 }}>Verified Local Workers</span>
+            </div>
+            <h1 className="auth-anim" style={styles.heroTitle}>
+              Direct Dispatch for <span style={{ color: 'var(--accent)' }}>Skilled Trades.</span>
+            </h1>
+            <p className="auth-anim" style={styles.heroDesc}>
+              Sign in to manage bookings, live availability, real-time job chat, and verified payouts.
+            </p>
+          </div>
+
+          <div className="auth-anim" style={styles.specStrip}>
+            <div style={styles.specItem}>
+              <span className="mono-label" style={{ color: '#6b7280' }}>DISPATCH</span>
+              <span style={{ fontSize: '13px', fontWeight: 600 }}>GPS Radius</span>
+            </div>
+            <div style={styles.specItem}>
+              <span className="mono-label" style={{ color: '#6b7280' }}>MESSAGING</span>
+              <span style={{ fontSize: '13px', fontWeight: 600 }}>Real-Time Socket</span>
+            </div>
+            <div style={styles.specItem}>
+              <span className="mono-label" style={{ color: '#6b7280' }}>SETTLEMENT</span>
+              <span style={{ fontSize: '13px', fontWeight: 600 }}>Direct Payouts</span>
+            </div>
+          </div>
         </div>
+      </div>
 
-        {error && (
-          <div style={styles.errorAlert}>
-            <IconAlertTriangle size={18} color="#e4e4e7" />
-            <span style={{ flex: 1 }}>{error}</span>
-          </div>
-        )}
+      {/* Right Form Panel */}
+      <div style={styles.formPanel}>
+        <div style={{ position: 'absolute', top: '20px', right: '24px' }}>
+          <ThemeToggle />
+        </div>
+        <div className="auth-anim" style={styles.formBox}>
+          <span style={{ color: 'var(--accent)', fontSize: '13px', fontWeight: 700 }}>SIGN IN</span>
+          <h2 style={styles.title}>Welcome back</h2>
+          <p style={styles.subtitle}>Enter your email and password to continue</p>
 
-        <form onSubmit={handleSubmit} style={styles.form}>
-          <div style={styles.inputGroup}>
-            <label style={styles.label}>Email Address</label>
-            <input 
-              type="email"
-              className="modern-input" 
-              placeholder="name@company.com" 
-              value={form.email}
-              onChange={e => setForm({ ...form, email: e.target.value })} 
-              required
-            />
-          </div>
+          {error && (
+            <div style={styles.errorAlert}>
+              <IconAlertTriangle size={16} color="#ff5500" />
+              <span style={{ flex: 1 }}>{error}</span>
+            </div>
+          )}
 
-          <div style={styles.inputGroup}>
-            <label style={styles.label}>Password</label>
-            <input 
-              type="password"
-              className="modern-input" 
-              placeholder="••••••••" 
-              value={form.password}
-              onChange={e => setForm({ ...form, password: e.target.value })} 
-              required
-            />
-          </div>
+          <form onSubmit={handleSubmit} style={styles.form}>
+            <div style={styles.inputGroup}>
+              <label className="mono-label" style={styles.label}>EMAIL ADDRESS</label>
+              <input
+                type="email"
+                className="modern-input"
+                placeholder="name@company.com"
+                value={form.email}
+                onChange={e => setForm({ ...form, email: e.target.value })}
+                required
+              />
+            </div>
 
-          <button 
-            type="submit" 
-            className="btn-primary" 
-            style={styles.button}
-            disabled={loading}
-          >
-            {loading ? (
-              <span style={styles.spinner}></span>
-            ) : (
-              'Sign In'
-            )}
-          </button>
-        </form>
+            <div style={styles.inputGroup}>
+              <label className="mono-label" style={styles.label}>PASSWORD</label>
+              <input
+                type="password"
+                className="modern-input"
+                placeholder="••••••••"
+                value={form.password}
+                onChange={e => setForm({ ...form, password: e.target.value })}
+                required
+              />
+            </div>
 
-        <p style={styles.footerLink}>
-          Don't have an account? <Link to="/register" style={styles.linkText}>Register now</Link>
-        </p>
+            <button
+              type="submit"
+              className="btn-primary"
+              style={styles.button}
+              disabled={loading}
+            >
+              {loading ? <span style={styles.spinner} /> : 'Sign In →'}
+            </button>
+          </form>
+
+          <p style={styles.footerLink}>
+            Don&apos;t have an account? <Link to="/register" style={styles.linkText}>Register now</Link>
+          </p>
+        </div>
       </div>
     </div>
   );
 }
 
 const styles = {
-  container: {
-    minHeight: '100vh',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '20px',
+  brandPanel: {
     position: 'relative',
-    overflow: 'hidden'
-  },
-  blob1: {
-    position: 'absolute',
-    width: '300px',
-    height: '300px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, transparent 70%)',
-    top: '20%',
-    left: '20%',
-    zIndex: 0,
-    pointerEvents: 'none'
-  },
-  blob2: {
-    position: 'absolute',
-    width: '350px',
-    height: '350px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.03) 0%, transparent 70%)',
-    bottom: '20%',
-    right: '20%',
-    zIndex: 0,
-    pointerEvents: 'none'
-  },
-  card: {
-    padding: '40px 32px',
-    width: '100%',
-    maxWidth: '440px',
-    zIndex: 1,
-    boxSizing: 'border-box'
-  },
-  header: {
+    overflow: 'hidden',
+    background: 'var(--bg-primary)',
+    borderRight: '1px solid var(--border-structural)',
+    padding: '36px 40px',
     display: 'flex',
     flexDirection: 'column',
+  },
+  brandInner: {
+    position: 'relative',
+    zIndex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    height: '100%',
+  },
+  logoGroup: {
+    display: 'flex',
     alignItems: 'center',
-    marginBottom: '28px'
+    gap: '10px',
   },
   logoBadge: {
-    width: '48px',
-    height: '48px',
-    borderRadius: '12px',
-    background: 'linear-gradient(135deg, #ffffff 0%, #3f3f46 100%)',
-    color: '#09090b',
+    width: '34px',
+    height: '34px',
+    borderRadius: '4px',
+    background: 'var(--accent)',
+    color: '#ffffff',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '20px',
-    fontWeight: '800',
+    fontSize: '15px',
+    fontWeight: '700',
     fontFamily: 'var(--font-heading)',
-    marginBottom: '16px',
-    boxShadow: '0 4px 12px rgba(255, 255, 255, 0.15)'
+  },
+  logoText: {
+    fontFamily: 'var(--font-heading)',
+    fontSize: '18px',
+    fontWeight: '700',
+    letterSpacing: '0.04em',
+  },
+  eyebrow: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '5px 10px',
+    background: 'var(--bg-secondary)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '3px',
+    color: 'var(--text-primary)',
+    marginBottom: '18px',
+  },
+  eyebrowDot: {
+    width: '6px',
+    height: '6px',
+    borderRadius: '50%',
+    background: 'var(--accent)',
+  },
+  heroTitle: {
+    fontSize: 'clamp(30px, 3.6vw, 44px)',
+    lineHeight: 1.08,
+    marginBottom: '14px',
+  },
+  heroDesc: {
+    fontSize: '15px',
+    lineHeight: 1.6,
+    color: 'var(--text-secondary)',
+    maxWidth: '440px',
+  },
+  specStrip: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(3, 1fr)',
+    gap: '12px',
+    paddingTop: '20px',
+    borderTop: '1px solid var(--border-structural)',
+  },
+  specItem: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+  },
+  formPanel: {
+    position: 'relative',
+    background: 'var(--bg-secondary)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '40px 28px',
+  },
+  formBox: {
+    width: '100%',
+    maxWidth: '400px',
   },
   title: {
     fontSize: '28px',
-    fontWeight: '800',
-    background: 'linear-gradient(135deg, #fff 30%, var(--text-secondary) 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    marginBottom: '6px'
+    marginTop: '6px',
+    marginBottom: '6px',
   },
   subtitle: {
-    color: 'var(--text-secondary)',
     fontSize: '14px',
-    textAlign: 'center',
-    lineHeight: '1.5'
+    color: 'var(--text-secondary)',
+    marginBottom: '26px',
+  },
+  errorAlert: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '12px 14px',
+    background: 'var(--accent-subtle)',
+    border: '1px solid var(--accent)',
+    borderRadius: '4px',
+    color: 'var(--text-primary)',
+    fontSize: '13px',
+    marginBottom: '18px',
   },
   form: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '20px'
+    gap: '18px',
   },
   inputGroup: {
     display: 'flex',
     flexDirection: 'column',
-    gap: '6px'
+    gap: '6px',
   },
   label: {
-    color: 'var(--text-secondary)',
-    fontSize: '12px',
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
-    paddingLeft: '4px'
+    color: '#9ca3af',
   },
   button: {
     width: '100%',
-    marginTop: '10px',
-    height: '46px'
-  },
-  errorAlert: {
-    background: 'rgba(255, 255, 255, 0.05)',
-    border: '1px solid rgba(255, 255, 255, 0.2)',
-    borderRadius: '8px',
-    padding: '12px',
-    color: '#f4f4f5',
-    fontSize: '13px',
-    marginBottom: '20px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    lineHeight: '1.4'
+    padding: '13px',
+    marginTop: '6px',
   },
   footerLink: {
+    marginTop: '22px',
+    fontSize: '13.5px',
+    color: 'var(--text-secondary)',
     textAlign: 'center',
-    marginTop: '24px',
-    fontSize: '14px',
-    color: 'var(--text-secondary)'
   },
   linkText: {
-    color: '#ffffff',
-    textDecoration: 'underline',
+    color: 'var(--accent)',
     fontWeight: '600',
-    transition: 'color var(--transition-fast)'
+    textDecoration: 'none',
   },
   spinner: {
-    display: 'inline-block',
-    width: '18px',
-    height: '18px',
-    border: '2px solid rgba(0,0,0,0.3)',
-    borderTopColor: '#000',
+    width: '16px',
+    height: '16px',
+    border: '2px solid rgba(255,255,255,0.3)',
+    borderTopColor: '#ffffff',
     borderRadius: '50%',
-    animation: 'spin 0.8s linear infinite'
-  }
+    animation: 'spin 0.8s linear infinite',
+    display: 'inline-block',
+  },
 };

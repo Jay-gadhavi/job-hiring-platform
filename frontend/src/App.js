@@ -1,5 +1,6 @@
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { SocketProvider } from './context/SocketContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Register from './pages/Register';
 import Login from './pages/Login';
 import Home from './pages/Home';
@@ -23,33 +24,35 @@ function AdminRoute({ children }) {
 
 function App() {
   return (
-    <SocketProvider>
-      <Router>
-        <Routes>
-          <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route
-            path="/worker-profile"
-            element={<ProtectedRoute><WorkerProfile /></ProtectedRoute>}
-          />
-          <Route
-            path="/dashboard"
-            element={<ProtectedRoute><WorkerDashboard /></ProtectedRoute>}
-          />
-          <Route
-            path="/my-requests"
-            element={<ProtectedRoute><MyRequests /></ProtectedRoute>}
-          />
-          <Route
-            path="/admin"
-            element={<AdminRoute><AdminDashboard /></AdminRoute>}
-          />
-        </Routes>
-      </Router>
-    </SocketProvider>
+    <ThemeProvider>
+      <SocketProvider>
+        <Router>
+          <Routes>
+            <Route path="/" element={<ProtectedRoute><Home /></ProtectedRoute>} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route
+              path="/worker-profile"
+              element={<ProtectedRoute><WorkerProfile /></ProtectedRoute>}
+            />
+            <Route
+              path="/dashboard"
+              element={<ProtectedRoute><WorkerDashboard /></ProtectedRoute>}
+            />
+            <Route
+              path="/my-requests"
+              element={<ProtectedRoute><MyRequests /></ProtectedRoute>}
+            />
+            <Route
+              path="/admin"
+              element={<AdminRoute><AdminDashboard /></AdminRoute>}
+            />
+          </Routes>
+        </Router>
+      </SocketProvider>
+    </ThemeProvider>
   );
 }
 
 export default App;
-
+

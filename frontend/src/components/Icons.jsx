@@ -310,8 +310,8 @@ export function IconStatusDot({ active = false, size = 10, className = '' }) {
         width: `${size}px`,
         height: `${size}px`,
         borderRadius: '50%',
-        backgroundColor: active ? '#ffffff' : '#52525b',
-        boxShadow: active ? '0 0 8px rgba(255, 255, 255, 0.6)' : 'none',
+        backgroundColor: active ? '#22c55e' : 'var(--text-muted)',
+        boxShadow: active ? '0 0 8px rgba(34, 197, 94, 0.55)' : 'none',
         marginRight: '8px',
         verticalAlign: 'middle',
         transition: 'all 0.2s ease'

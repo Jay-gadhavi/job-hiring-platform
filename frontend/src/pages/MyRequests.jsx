@@ -1,20 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import gsap from 'gsap';
 import API from '../api/axios';
 import { useNavigate } from 'react-router-dom';
 import NotificationBell from '../components/NotificationBell';
+import ThemeToggle from '../components/ThemeToggle';
 import { IconClipboard, IconStar, IconMessage, IconAlertTriangle, IconCreditCard, IconReceipt } from '../components/Icons';
 import { useSocket } from '../context/SocketContext';
 import ChatModal from '../components/ChatModal';
 import DisputeModal from '../components/DisputeModal';
 import PaymentModal from '../components/PaymentModal';
 
-
 export default function MyRequests() {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { socket } = useSocket();
-  
+
   const [activeReviewJobId, setActiveReviewJobId] = useState(null);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
@@ -23,21 +24,33 @@ export default function MyRequests() {
   const [activeDisputeJob, setActiveDisputeJob] = useState(null);
   const [activePaymentJob, setActivePaymentJob] = useState(null);
 
+  const listRef = useRef(null);
 
   useEffect(() => {
     if (!socket) return;
-
-    const handleJobUpdated = () => {
-      fetchRequests();
-    };
-
+    const handleJobUpdated = () => fetchRequests();
     socket.on('job_updated', handleJobUpdated);
-
-    return () => {
-      socket.off('job_updated', handleJobUpdated);
-    };
+    return () => socket.off('job_updated', handleJobUpdated);
   }, [socket]);
 
+  useEffect(() => {
+    fetchRequests();
+  }, []);
+
+  useEffect(() => {
+    if (loading || requests.length === 0 || !listRef.current) return;
+    const ctx = gsap.context(() => {
+      gsap.from('.req-row-anim', {
+        y: 16,
+        opacity: 0,
+        duration: 0.42,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, listRef);
+    return () => ctx.revert();
+  }, [requests, loading]);
 
   const handleReviewSubmit = async (e, jobId) => {
     e.preventDefault();
@@ -57,32 +70,23 @@ export default function MyRequests() {
     }
   };
 
-  const StarSelector = ({ value, onChange }) => {
-    return (
-      <div style={styles.starContainer}>
-        {[1, 2, 3, 4, 5].map(star => (
-          <span
-            key={star}
-            onClick={() => onChange(star)}
-            style={{
-              ...styles.starSelectorIcon,
-              opacity: star <= value ? 1 : 0.3
-            }}
-          >
-            <IconStar 
-              size={20} 
-              color={star <= value ? '#ffffff' : '#71717a'} 
-              fill={star <= value ? '#ffffff' : 'none'} 
-            />
-          </span>
-        ))}
-      </div>
-    );
-  };
-
-  useEffect(() => {
-    fetchRequests();
-  }, []);
+  const StarSelector = ({ value, onChange }) => (
+    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+      {[1, 2, 3, 4, 5].map(star => (
+        <span
+          key={star}
+          onClick={() => onChange(star)}
+          style={{ cursor: 'pointer', display: 'inline-flex', opacity: star <= value ? 1 : 0.35 }}
+        >
+          <IconStar
+            size={20}
+            color={star <= value ? '#ff5500' : '#6b7280'}
+            fill={star <= value ? '#ff5500' : 'none'}
+          />
+        </span>
+      ))}
+    </div>
+  );
 
   const fetchRequests = async () => {
     setLoading(true);
@@ -100,244 +104,146 @@ export default function MyRequests() {
   const getStatusStyle = (status) => {
     switch (status) {
       case 'accepted':
-        return {
-          background: 'rgba(255, 255, 255, 0.12)',
-          color: '#ffffff',
-          border: '1px solid rgba(255, 255, 255, 0.3)'
-        };
+        return { background: 'var(--accent-subtle)', color: 'var(--accent)', border: '1px solid var(--accent)' };
       case 'rejected':
-        return {
-          background: '#18181b',
-          color: '#71717a',
-          border: '1px solid #3f3f46'
-        };
+        return { background: 'var(--bg-inset)', color: 'var(--text-muted)', border: '1px solid var(--border-structural)' };
       case 'completed':
-        return {
-          background: '#ffffff',
-          color: '#09090b',
-          border: '1px solid #ffffff'
-        };
-      default: // pending
-        return {
-          background: 'rgba(255, 255, 255, 0.05)',
-          color: '#a1a1aa',
-          border: '1px solid rgba(255, 255, 255, 0.15)'
-        };
+        return { background: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.4)' };
+      default:
+        return { background: 'var(--bg-inset)', color: 'var(--text-secondary)', border: '1px solid var(--border-strong)' };
     }
   };
 
   const getPaymentStatusStyle = (status) => {
     switch (status) {
       case 'paid':
-        return {
-          background: 'rgba(255, 255, 255, 0.15)',
-          color: '#ffffff',
-          border: '1px solid rgba(255, 255, 255, 0.35)'
-        };
+        return { background: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.4)' };
       case 'refunded':
-        return {
-          background: 'rgba(239, 68, 68, 0.1)',
-          color: '#ef4444',
-          border: '1px solid rgba(239, 68, 68, 0.3)'
-        };
-      default: // unpaid
-        return {
-          background: 'rgba(255, 255, 255, 0.04)',
-          color: '#a1a1aa',
-          border: '1px solid rgba(255, 255, 255, 0.12)'
-        };
+        return { background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.35)' };
+      default:
+        return { background: 'var(--bg-inset)', color: 'var(--text-secondary)', border: '1px solid var(--border-structural)' };
     }
   };
 
   return (
-    <div style={styles.container} className="fade-in">
-      <div style={styles.blob1}></div>
-      <div style={styles.blob2}></div>
-
-      <div style={styles.wrapper}>
-        <div style={styles.header}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <button className="btn-secondary" style={{ ...styles.backBtn, marginBottom: 0 }} onClick={() => navigate('/')}>
-              ← Back to Search
+    <div style={styles.container}>
+      {/* Sticky Top Bar */}
+      <header style={styles.topBarWrap}>
+        <div style={styles.topBar}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <button className="btn-secondary" style={{ padding: '8px 14px', fontSize: '13px' }} onClick={() => navigate('/')}>
+              ← Back to Directory
             </button>
+            <span className="hide-mobile" style={{ color: 'var(--text-secondary)', fontSize: '13.5px', fontWeight: 500 }}>
+              My Bookings
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <ThemeToggle />
             <NotificationBell />
           </div>
-          <h2 style={styles.title}>My Job Requests</h2>
-          <p style={styles.subtitle}>Track status and updates for your local service requests</p>
+        </div>
+      </header>
+
+      <main style={styles.wrapper}>
+        <div style={styles.header}>
+          <div>
+            <span style={{ color: 'var(--accent)', fontSize: '13px', fontWeight: 700 }}>BOOKING HISTORY</span>
+            <h1 style={styles.title}>My Job Requests</h1>
+            <p style={styles.subtitle}>Check job status, chat with your worker, pay safely, and leave reviews.</p>
+          </div>
+          <span style={{ color: 'var(--text-secondary)', fontSize: '14px', fontWeight: 600 }}>
+            Total: {requests.length}
+          </span>
         </div>
 
         {loading ? (
-          <div style={styles.loadingWrapper}>
-            <div style={styles.spinner}></div>
-            <p style={{ marginTop: '14px', color: 'var(--text-secondary)' }}>Loading your requests...</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            {[1, 2, 3].map(i => (
+              <div key={i} className="glass-card skeleton-box" style={{ height: '110px' }} />
+            ))}
           </div>
         ) : requests.length === 0 ? (
           <div className="glass-card" style={styles.emptyCard}>
-            <span style={{ marginBottom: '16px', display: 'flex', justifyContent: 'center' }}>
-              <IconClipboard size={48} color="#71717a" />
-            </span>
-            <h3 style={{ fontSize: '18px', fontWeight: '700', marginBottom: '6px' }}>No Requests Sent Yet</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '400px', margin: '0 auto' }}>
-              When you request services from workers on the search page, details of those bookings will be tracked right here.
+            <IconClipboard size={42} color="var(--text-muted)" />
+            <h3 style={{ fontSize: '18px', marginTop: '12px' }}>No Requests Sent Yet</h3>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '14px', maxWidth: '400px', marginTop: '6px' }}>
+              When you book a specialist from the directory, your live booking status will appear here.
             </p>
-            <button className="btn-primary" onClick={() => navigate('/')} style={{ marginTop: '20px' }}>
-              Find Workers
+            <button className="btn-primary" onClick={() => navigate('/')} style={{ marginTop: '18px' }}>
+              Find Specialists
             </button>
           </div>
         ) : (
-          <div style={styles.cardList}>
+          <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {requests.map(job => (
-              <div key={job._id} className="glass-card" style={styles.card}>
-                <div style={styles.cardHeader}>
-                  <div style={styles.workerAvatar}>
-                    {(job.worker?.user?.name?.[0] || 'W').toUpperCase()}
+              <article key={job._id} className="glass-card req-row-anim" style={styles.card}>
+                <div className="worker-row-grid">
+                  {/* Col 1: Worker */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                    <div style={styles.workerAvatar}>
+                      {(job.worker?.user?.name?.[0] || 'W').toUpperCase()}
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <h3 style={styles.workerName}>{job.worker?.user?.name || 'Unknown Worker'}</h3>
+                      <p style={styles.workerEmail}>{job.worker?.user?.email}</p>
+                      <span className="mono-label" style={{ color: 'var(--text-muted)', fontSize: '10px' }}>
+                        {new Date(job.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </span>
+                    </div>
                   </div>
-                  <div style={styles.workerInfo}>
-                    <h3 style={styles.workerName}>{job.worker?.user?.name || 'Unknown Worker'}</h3>
-                    <p style={styles.workerEmail}>{job.worker?.user?.email}</p>
+
+                  {/* Col 2: Skill & Amount */}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <span className="mono-label" style={styles.skillTag}>{job.skill}</span>
+                      <span className="mono-label" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                        ₹{job.amount || 500}
+                      </span>
+                    </div>
+                    <p style={styles.descText}>
+                      {job.description || 'No additional description provided'}
+                    </p>
                   </div>
+
+                  {/* Col 3: Statuses */}
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <span style={{ ...styles.statusBadge, ...getStatusStyle(job.status) }}>
+                    <span className="mono-label" style={{ ...styles.statusBadge, ...getStatusStyle(job.status) }}>
                       {job.status.toUpperCase()}
                     </span>
-                    <span style={{ ...styles.statusBadge, ...getPaymentStatusStyle(job.paymentStatus) }}>
+                    <span className="mono-label" style={{ ...styles.statusBadge, ...getPaymentStatusStyle(job.paymentStatus) }}>
                       {job.paymentStatus === 'paid' ? 'PAID' : (job.paymentStatus === 'refunded' ? 'REFUNDED' : 'UNPAID')}
                     </span>
                   </div>
-                </div>
 
-                <div style={styles.cardBody}>
-                  <div style={styles.detailRow}>
-                    <strong style={{ color: 'var(--text-secondary)', minWidth: '100px', display: 'inline-block' }}>Skill:</strong>
-                    <span style={styles.skillTag}>{job.skill}</span>
-                  </div>
-                  
-                  <div style={styles.detailRow}>
-                    <strong style={{ color: 'var(--text-secondary)', minWidth: '100px', display: 'inline-block' }}>Details:</strong>
-                    <span style={{ color: 'var(--text-primary)' }}>{job.description || 'No additional description provided'}</span>
-                  </div>
-
-                  <div style={styles.detailRow}>
-                    <strong style={{ color: 'var(--text-secondary)', minWidth: '100px', display: 'inline-block' }}>Amount:</strong>
-                    <span style={{ color: '#ffffff', fontWeight: '600' }}>₹{job.amount || 500}</span>
-                  </div>
-
-                  <div style={styles.detailRow}>
-                    <strong style={{ color: 'var(--text-secondary)', minWidth: '100px', display: 'inline-block' }}>Requested:</strong>
-                    <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>
-                      {new Date(job.createdAt).toLocaleDateString(undefined, { 
-                        year: 'numeric', 
-                        month: 'short', 
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
-                    </span>
-                  </div>
-
-                  {job.status === 'completed' && (
-                    <div style={styles.reviewSection}>
-                      {job.review ? (
-                        <div style={styles.reviewDisplay}>
-                          <div style={styles.reviewHeader}>
-                            <span style={styles.reviewDisplayTitle}>My Review</span>
-                            <div style={styles.ratingStars}>
-                              {Array.from({ length: 5 }).map((_, idx) => (
-                                <IconStar
-                                  key={idx}
-                                  size={14}
-                                  color={idx < job.review.rating ? '#ffffff' : '#3f3f46'}
-                                  fill={idx < job.review.rating ? '#ffffff' : 'none'}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                          {job.review.comment && (
-                            <p style={styles.reviewComment}>"{job.review.comment}"</p>
-                          )}
-                        </div>
-                      ) : activeReviewJobId === job._id ? (
-                        <form onSubmit={(e) => handleReviewSubmit(e, job._id)} style={styles.reviewForm}>
-                          <h4 style={styles.reviewFormTitle}>Rate this Service</h4>
-                          <div style={styles.formRow}>
-                            <label style={styles.formLabel}>Rating:</label>
-                            <StarSelector value={rating} onChange={setRating} />
-                          </div>
-                          <div style={styles.formRow}>
-                            <textarea
-                              className="modern-input"
-                              placeholder="Share your experience (optional)..."
-                              value={comment}
-                              onChange={(e) => setComment(e.target.value)}
-                              style={{ height: '70px', resize: 'vertical' }}
-                            />
-                          </div>
-                          <div style={styles.formActions}>
-                            <button
-                              type="submit"
-                              className="btn-primary"
-                              style={styles.submitReviewBtn}
-                              disabled={submittingReview}
-                            >
-                              {submittingReview ? <span style={styles.btnSpinner}></span> : 'Submit'}
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-secondary"
-                              style={styles.cancelReviewBtn}
-                              onClick={() => {
-                                setActiveReviewJobId(null);
-                                setRating(5);
-                                setComment('');
-                              }}
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </form>
-                      ) : (
-                        <button
-                          className="btn-primary"
-                          style={styles.rateBtn}
-                          onClick={() => {
-                            setActiveReviewJobId(job._id);
-                            setRating(5);
-                            setComment('');
-                          }}
-                        >
-                          <IconStar size={14} color="#09090b" fill="#09090b" /> Leave a Review
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  <div style={styles.cardFooter}>
+                  {/* Col 4: Actions */}
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                     <button
                       className="btn-secondary"
-                      style={styles.disputeBtn}
-                      onClick={() => setActiveDisputeJob(job)}
-                      title="Report an issue or dispute on this booking"
+                      style={styles.actionBtn}
+                      onClick={() => setActiveChatJob(job)}
                     >
-                      <IconAlertTriangle size={14} color="#a1a1aa" />
-                      <span>Dispute</span>
+                      <IconMessage size={14} color="var(--text-primary)" />
+                      <span>Chat</span>
                     </button>
 
                     <button
                       className="btn-secondary"
-                      style={styles.chatBtn}
-                      onClick={() => setActiveChatJob(job)}
+                      style={styles.actionBtn}
+                      onClick={() => setActiveDisputeJob(job)}
+                      title="Report an issue or dispute on this booking"
                     >
-                      <IconMessage size={15} color="#ffffff" />
-                      <span>Chat</span>
+                      <IconAlertTriangle size={14} color="var(--text-secondary)" />
+                      <span>Dispute</span>
                     </button>
 
                     {(job.status === 'accepted' || job.status === 'completed') && job.paymentStatus !== 'paid' && (
                       <button
                         className="btn-primary"
-                        style={styles.payActionBtn}
+                        style={styles.actionBtn}
                         onClick={() => setActivePaymentJob(job)}
                       >
-                        <IconCreditCard size={15} color="#09090b" />
+                        <IconCreditCard size={14} color="#ffffff" />
                         <span>Pay ₹{job.amount || 500}</span>
                       </button>
                     )}
@@ -345,17 +251,89 @@ export default function MyRequests() {
                     {job.paymentStatus === 'paid' && (
                       <button
                         className="btn-secondary"
-                        style={styles.receiptActionBtn}
+                        style={styles.actionBtn}
                         onClick={() => setActivePaymentJob(job)}
                       >
-                        <IconReceipt size={14} color="#ffffff" />
+                        <IconReceipt size={14} color="var(--text-primary)" />
                         <span>Receipt</span>
                       </button>
                     )}
                   </div>
-
                 </div>
-              </div>
+
+                {/* Review Section for Completed Jobs */}
+                {job.status === 'completed' && (
+                  <div style={styles.reviewSection}>
+                    {job.review ? (
+                      <div style={styles.reviewDisplay}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span className="mono-label" style={{ color: 'var(--accent)' }}>MY REVIEW</span>
+                          <div style={{ display: 'flex', gap: '3px' }}>
+                            {Array.from({ length: 5 }).map((_, idx) => (
+                              <IconStar
+                                key={idx}
+                                size={13}
+                                color={idx < job.review.rating ? '#ff5500' : 'var(--border-strong)'}
+                                fill={idx < job.review.rating ? '#ff5500' : 'none'}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        {job.review.comment && <p style={styles.reviewComment}>"{job.review.comment}"</p>}
+                      </div>
+                    ) : activeReviewJobId === job._id ? (
+                      <form onSubmit={(e) => handleReviewSubmit(e, job._id)} style={styles.reviewForm}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                          <span className="mono-label" style={{ color: 'var(--text-primary)' }}>RATE THIS SERVICE</span>
+                          <StarSelector value={rating} onChange={setRating} />
+                        </div>
+                        <textarea
+                          className="modern-input"
+                          placeholder="Share your experience (optional)..."
+                          value={comment}
+                          onChange={(e) => setComment(e.target.value)}
+                          style={{ height: '70px', resize: 'vertical' }}
+                        />
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            style={{ padding: '8px 14px', fontSize: '12px' }}
+                            onClick={() => {
+                              setActiveReviewJobId(null);
+                              setRating(5);
+                              setComment('');
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="submit"
+                            className="btn-primary"
+                            style={{ padding: '8px 16px', fontSize: '12px' }}
+                            disabled={submittingReview}
+                          >
+                            {submittingReview ? <span style={styles.btnSpinner} /> : 'Submit Review'}
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <button
+                        className="btn-secondary"
+                        style={{ padding: '8px 14px', fontSize: '12px' }}
+                        onClick={() => {
+                          setActiveReviewJobId(job._id);
+                          setRating(5);
+                          setComment('');
+                        }}
+                      >
+                        <IconStar size={13} color="#ff5500" fill="#ff5500" />
+                        <span>Leave a Review</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </article>
             ))}
           </div>
         )}
@@ -378,14 +356,10 @@ export default function MyRequests() {
           <PaymentModal
             job={activePaymentJob}
             onClose={() => setActivePaymentJob(null)}
-            onPaymentSuccess={(updatedJob) => {
-              fetchRequests();
-            }}
+            onPaymentSuccess={() => fetchRequests()}
           />
         )}
-
-
-      </div>
+      </main>
     </div>
   );
 }
@@ -393,315 +367,149 @@ export default function MyRequests() {
 const styles = {
   container: {
     minHeight: '100vh',
-    padding: '40px 20px 80px',
-    position: 'relative',
-    overflow: 'hidden',
-    backgroundColor: 'var(--bg-primary)'
+    paddingBottom: '80px',
   },
-  blob1: {
-    position: 'absolute',
-    width: '400px',
-    height: '400px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.05) 0%, transparent 70%)',
-    top: '-10%',
-    right: '10%',
-    zIndex: 0,
-    pointerEvents: 'none'
+  topBarWrap: {
+    borderBottom: '1px solid var(--border-structural)',
+    background: 'var(--nav-bg)',
+    backdropFilter: 'blur(12px)',
+    position: 'sticky',
+    top: 0,
+    zIndex: 100,
   },
-  blob2: {
-    position: 'absolute',
-    width: '350px',
-    height: '350px',
-    borderRadius: '50%',
-    background: 'radial-gradient(circle, rgba(255, 255, 255, 0.03) 0%, transparent 70%)',
-    bottom: '5%',
-    left: '10%',
-    zIndex: 0,
-    pointerEvents: 'none'
+  topBar: {
+    maxWidth: '1320px',
+    margin: '0 auto',
+    padding: '12px 24px',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '12px',
   },
   wrapper: {
-    maxWidth: '700px',
+    maxWidth: '1320px',
     margin: '0 auto',
-    position: 'relative',
-    zIndex: 1
+    padding: '32px 24px 0',
   },
   header: {
-    marginBottom: '32px'
-  },
-  backBtn: {
-    padding: '8px 16px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    marginBottom: '20px'
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    flexWrap: 'wrap',
+    gap: '12px',
+    marginBottom: '26px',
+    paddingBottom: '18px',
+    borderBottom: '1px solid var(--border-structural)',
   },
   title: {
     fontSize: '28px',
-    fontWeight: '800',
-    background: 'linear-gradient(135deg, #fff 40%, var(--text-secondary) 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    marginBottom: '6px',
-    fontFamily: 'var(--font-heading)'
+    marginTop: '4px',
+    marginBottom: '4px',
   },
   subtitle: {
-    color: 'var(--text-secondary)',
     fontSize: '14px',
-    lineHeight: '1.5'
-  },
-  loadingWrapper: {
-    textAlign: 'center',
-    padding: '60px'
-  },
-  spinner: {
-    display: 'inline-block',
-    width: '32px',
-    height: '32px',
-    border: '3px solid rgba(255,255,255,0.2)',
-    borderTopColor: '#ffffff',
-    borderRadius: '50%',
-    animation: 'spin 0.8s linear infinite'
-  },
-  emptyCard: {
-    padding: '60px 40px',
-    textAlign: 'center',
-    borderRadius: '16px'
-  },
-  cardList: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px'
+    color: 'var(--text-secondary)',
   },
   card: {
-    padding: '24px',
-    borderRadius: '16px'
-  },
-  cardHeader: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '16px',
-    borderBottom: '1px solid rgba(255,255,255,0.06)',
-    paddingBottom: '16px',
-    marginBottom: '16px'
+    padding: '18px 20px',
   },
   workerAvatar: {
-    width: '44px',
-    height: '44px',
-    borderRadius: '10px',
-    background: 'linear-gradient(135deg, #ffffff 0%, #3f3f46 100%)',
-    color: '#09090b',
+    width: '42px',
+    height: '42px',
+    borderRadius: '4px',
+    background: 'var(--bg-tertiary)',
+    border: '1px solid var(--border-strong)',
+    color: 'var(--accent)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    fontSize: '18px',
-    fontWeight: '700'
-  },
-  workerInfo: {
-    flex: 1
+    fontWeight: '700',
+    fontSize: '16px',
+    fontFamily: 'var(--font-heading)',
+    flexShrink: 0,
   },
   workerName: {
     fontSize: '16px',
     fontWeight: '700',
-    color: '#fff'
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   },
   workerEmail: {
-    fontSize: '12px',
-    color: 'var(--text-muted)'
-  },
-  statusBadge: {
-    padding: '4px 12px',
-    borderRadius: '20px',
-    fontSize: '11px',
-    fontWeight: '700',
-    letterSpacing: '0.05em'
-  },
-  cardBody: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '12px'
-  },
-  detailRow: {
-    fontSize: '14px',
-    lineHeight: '1.5',
-    display: 'flex',
-    alignItems: 'flex-start'
+    fontSize: '12.5px',
+    color: 'var(--text-secondary)',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   },
   skillTag: {
-    background: 'rgba(255, 255, 255, 0.08)',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    color: '#f4f4f5',
-    padding: '2px 8px',
-    borderRadius: '4px',
-    fontSize: '12px',
-    fontWeight: '600'
+    padding: '3px 8px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '3px',
+    color: 'var(--text-primary)',
+    fontSize: '10.5px',
+  },
+  descText: {
+    fontSize: '13px',
+    color: 'var(--text-secondary)',
+    marginTop: '6px',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+  },
+  statusBadge: {
+    padding: '4px 9px',
+    borderRadius: '3px',
+    fontSize: '10.5px',
+  },
+  actionBtn: {
+    padding: '10px 14px',
+    fontSize: '14px',
   },
   reviewSection: {
-    marginTop: '16px',
-    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-    paddingTop: '16px'
+    marginTop: '14px',
+    paddingTop: '14px',
+    borderTop: '1px dashed var(--border-structural)',
   },
   reviewDisplay: {
-    background: 'rgba(255, 255, 255, 0.02)',
-    border: '1px solid rgba(255, 255, 255, 0.05)',
-    borderRadius: '8px',
-    padding: '12px 16px'
-  },
-  reviewHeader: {
+    padding: '12px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '4px',
     display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '8px'
-  },
-  reviewDisplayTitle: {
-    fontSize: '13px',
-    fontWeight: '600',
-    color: 'var(--text-secondary)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em'
-  },
-  ratingStars: {
-    display: 'flex',
-    gap: '2px',
-    fontSize: '14px'
+    flexDirection: 'column',
+    gap: '6px',
   },
   reviewComment: {
     fontSize: '13px',
-    color: 'var(--text-primary)',
+    color: 'var(--text-secondary)',
     fontStyle: 'italic',
-    lineHeight: '1.4'
   },
   reviewForm: {
-    background: 'rgba(255, 255, 255, 0.03)',
-    border: '1px solid rgba(255, 255, 255, 0.15)',
-    borderRadius: '10px',
-    padding: '16px'
-  },
-  reviewFormTitle: {
-    fontSize: '15px',
-    fontWeight: '700',
-    marginBottom: '12px',
-    color: '#fff',
-    fontFamily: 'var(--font-heading)'
-  },
-  formRow: {
     display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+    padding: '14px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '4px',
+  },
+  emptyCard: {
+    padding: '48px 24px',
+    textAlign: 'center',
+    display: 'flex',
+    flexDirection: 'column',
     alignItems: 'center',
-    gap: '12px',
-    marginBottom: '12px'
-  },
-  formLabel: {
-    fontSize: '13px',
-    color: 'var(--text-secondary)',
-    fontWeight: '600'
-  },
-  starContainer: {
-    display: 'flex',
-    gap: '6px'
-  },
-  starSelectorIcon: {
-    cursor: 'pointer',
-    transition: 'transform 0.1s ease',
-    userSelect: 'none',
-    display: 'flex',
-    alignItems: 'center'
-  },
-  formActions: {
-    display: 'flex',
-    gap: '8px',
-    justifyContent: 'flex-end'
-  },
-  submitReviewBtn: {
-    height: '34px',
-    padding: '0 16px',
-    fontSize: '13px'
-  },
-  cancelReviewBtn: {
-    height: '34px',
-    padding: '0 16px',
-    fontSize: '13px'
-  },
-  rateBtn: {
-    width: '100%',
-    height: '36px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '8px'
-  },
-  cardFooter: {
-    marginTop: '16px',
-    paddingTop: '16px',
-    borderTop: '1px solid rgba(255, 255, 255, 0.06)',
-    display: 'flex',
-    justifyContent: 'flex-end',
-    gap: '10px'
-  },
-  disputeBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    padding: '0 14px',
-    height: '36px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    background: 'rgba(255, 255, 255, 0.04)',
-    border: '1px solid rgba(255, 255, 255, 0.1)',
-    color: '#a1a1aa',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease'
-  },
-  chatBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    padding: '0 16px',
-    height: '36px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    background: 'rgba(255, 255, 255, 0.08)',
-    border: '1px solid rgba(255, 255, 255, 0.2)',
-    color: '#ffffff',
-    cursor: 'pointer',
-    transition: 'all 0.2s ease'
   },
   btnSpinner: {
-    display: 'inline-block',
     width: '14px',
     height: '14px',
-    border: '2px solid rgba(0,0,0,0.3)',
-    borderTopColor: '#000',
+    border: '2px solid rgba(255,255,255,0.3)',
+    borderTopColor: '#ffffff',
     borderRadius: '50%',
-    animation: 'spin 0.8s linear infinite'
+    animation: 'spin 0.8s linear infinite',
+    display: 'inline-block',
   },
-  payActionBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    padding: '0 16px',
-    height: '36px',
-    fontSize: '13px',
-    fontWeight: '600',
-    borderRadius: '8px',
-    cursor: 'pointer'
-  },
-  receiptActionBtn: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '6px',
-    padding: '0 14px',
-    height: '36px',
-    fontSize: '13px',
-    borderRadius: '8px',
-    background: 'rgba(255, 255, 255, 0.1)',
-    border: '1px solid rgba(255, 255, 255, 0.25)',
-    color: '#ffffff',
-    cursor: 'pointer'
-  }
 };
-
