@@ -14,9 +14,74 @@ const server = http.createServer(app);
 // Initialize Socket.io
 initSocket(server);
 
-app.use(cors());
-app.use(express.json());
-app.post('/test', (req, res) => res.json({ message: 'test works' }));
+// CORS allowlist (local dev + configured production frontend)
+const allowedOrigins = [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((u) => u.trim()) : []),
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  })
+);
+
+app.use(express.json({ limit: '1mb' }));
+
+/**
+ * Lightweight in-memory fixed-window rate limiter.
+ */
+const createRateLimiter = (windowMs, maxRequests, message) => {
+  const hits = new Map();
+
+  // Periodically prune expired entries to prevent memory growth
+  setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of hits.entries()) {
+      if (now > entry.resetAt) hits.delete(key);
+    }
+  }, windowMs).unref();
+
+  return (req, res, next) => {
+    const ip = req.ip || req.connection?.remoteAddress || 'unknown';
+    const now = Date.now();
+    const record = hits.get(ip);
+
+    if (!record || now > record.resetAt) {
+      hits.set(ip, { count: 1, resetAt: now + windowMs });
+      return next();
+    }
+
+    if (record.count >= maxRequests) {
+      return res.status(429).json({ message });
+    }
+
+    record.count += 1;
+    return next();
+  };
+};
+
+const authLimiter = createRateLimiter(15 * 60 * 1000, 25, 'Too many auth attempts. Please try again later.');
+const apiLimiter = createRateLimiter(15 * 60 * 1000, 300, 'Too many requests. Please slow down.');
+
+app.use('/api/auth', authLimiter);
+app.use('/api', apiLimiter);
+
+// Health check for deployment platforms & uptime monitors
+app.get('/health', (req, res) => {
+  res.json({
+    status: 'ok',
+    uptime: Math.round(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/workers', require('./routes/workers'));
@@ -30,5 +95,17 @@ app.use('/api/payments', require('./routes/payments'));
 
 app.get('/', (req, res) => res.send('SkillHire API Running'));
 
+// 404 handler for unknown routes
+app.use((req, res) => {
+  res.status(404).json({ message: `Route ${req.originalUrl} not found` });
+});
+
+// Centralized error handler
+app.use((err, req, res, next) => {
+  console.error('[Server Error]', err.message);
+  const statusCode = err.message === 'Not allowed by CORS' ? 403 : (err.status || 500);
+  res.status(statusCode).json({ message: err.message || 'Internal Server Error' });
+});
+
 const PORT = process.env.PORT || 5000;
-server.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+server.listen(PORT, () => console.log(`Server running on port ${PORT}`));

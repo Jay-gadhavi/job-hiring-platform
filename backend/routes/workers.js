@@ -2,20 +2,39 @@ const express = require('express');
 const router = express.Router();
 const Worker = require('../models/Worker');
 const protect = require('../middleware/auth');
+const { getIO } = require('../config/socket');
 
 router.post('/profile', protect, async (req, res) => {
   if (req.user.role !== 'worker') {
     return res.status(403).json({ message: 'Only workers can manage worker profiles' });
   }
   const { skills, city, experience, phone, bio, hourlyRate, latitude, longitude } = req.body;
+
+  const cleanSkills = Array.isArray(skills) ? skills.map(s => String(s).trim()).filter(Boolean) : [];
+  if (cleanSkills.length === 0) {
+    return res.status(400).json({ message: 'At least one skill is required' });
+  }
+  if (!phone || String(phone).replace(/\D/g, '').length < 10) {
+    return res.status(400).json({ message: 'Please provide a valid 10-digit phone number' });
+  }
+  const numExp = Number(experience) || 0;
+  const numRate = hourlyRate !== undefined ? Number(hourlyRate) : 350;
+  if (numExp < 0 || numRate < 50) {
+    return res.status(400).json({ message: 'Experience must be >= 0 and hourly rate must be >= ₹50' });
+  }
+
   try {
     const existing = await Worker.findOne({ user: req.user.id });
     if (existing) return res.status(400).json({ message: 'Profile already exists' });
 
     const workerData = {
       user: req.user.id,
-      skills, city, experience, phone, bio,
-      hourlyRate: hourlyRate !== undefined ? Number(hourlyRate) : 350
+      skills: cleanSkills,
+      city: String(city || '').trim(),
+      experience: numExp,
+      phone: String(phone).trim(),
+      bio,
+      hourlyRate: numRate
     };
 
     if (latitude !== undefined && longitude !== undefined && latitude !== null && longitude !== null) {
@@ -37,7 +56,11 @@ router.post('/profile', protect, async (req, res) => {
 });
 
 router.get('/', async (req, res) => {
-  const { skill, city, lat, lng, radius } = req.query;
+  const { skill, city, lat, lng, radius, page, limit } = req.query;
+  const pageNum = Math.max(parseInt(page, 10) || 1, 1);
+  const limitNum = Math.min(Math.max(parseInt(limit, 10) || 50, 1), 100);
+  const skipNum = (pageNum - 1) * limitNum;
+
   try {
     const parsedLat = parseFloat(lat);
     const parsedLng = parseFloat(lng);
@@ -81,7 +104,9 @@ router.get('/', async (req, res) => {
               $round: [{ $divide: ['$distance', 1000] }, 1]
             }
           }
-        }
+        },
+        { $skip: skipNum },
+        { $limit: limitNum }
       ]);
 
       return res.json(workers);
@@ -91,7 +116,11 @@ router.get('/', async (req, res) => {
     if (skill) query.skills = { $regex: skill, $options: 'i' };
     if (city) query.city = { $regex: city, $options: 'i' };
 
-    const workers = await Worker.find(query).populate('user', 'name email');
+    const workers = await Worker.find(query)
+      .populate('user', 'name email')
+      .sort({ averageRating: -1, numReviews: -1, createdAt: -1 })
+      .skip(skipNum)
+      .limit(limitNum);
     res.json(workers);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -132,14 +161,37 @@ router.put('/profile', protect, async (req, res) => {
       return res.status(404).json({ message: 'Profile not found' });
     }
 
-    worker.skills = req.body.skills !== undefined ? req.body.skills : worker.skills;
-    worker.city = req.body.city !== undefined ? req.body.city : worker.city;
-    worker.experience = req.body.experience !== undefined ? req.body.experience : worker.experience;
-    worker.phone = req.body.phone !== undefined ? req.body.phone : worker.phone;
+    if (req.body.skills !== undefined) {
+      const cleanSkills = Array.isArray(req.body.skills)
+        ? req.body.skills.map(s => String(s).trim()).filter(Boolean)
+        : [];
+      if (cleanSkills.length === 0) {
+        return res.status(400).json({ message: 'At least one skill is required' });
+      }
+      worker.skills = cleanSkills;
+    }
+    if (req.body.city !== undefined) worker.city = String(req.body.city).trim();
+    if (req.body.experience !== undefined) {
+      const numExp = Number(req.body.experience);
+      if (isNaN(numExp) || numExp < 0) {
+        return res.status(400).json({ message: 'Experience must be >= 0' });
+      }
+      worker.experience = numExp;
+    }
+    if (req.body.phone !== undefined) {
+      if (String(req.body.phone).replace(/\D/g, '').length < 10) {
+        return res.status(400).json({ message: 'Please provide a valid 10-digit phone number' });
+      }
+      worker.phone = String(req.body.phone).trim();
+    }
     worker.bio = req.body.bio !== undefined ? req.body.bio : worker.bio;
     worker.available = req.body.available !== undefined ? req.body.available : worker.available;
     if (req.body.hourlyRate !== undefined) {
-      worker.hourlyRate = Number(req.body.hourlyRate);
+      const numRate = Number(req.body.hourlyRate);
+      if (isNaN(numRate) || numRate < 50) {
+        return res.status(400).json({ message: 'Hourly rate must be >= ₹50' });
+      }
+      worker.hourlyRate = numRate;
     }
 
     if (req.body.latitude !== undefined && req.body.longitude !== undefined && req.body.latitude !== null && req.body.longitude !== null) {
@@ -155,10 +207,18 @@ router.put('/profile', protect, async (req, res) => {
 
     await worker.save();
 
+    const io = getIO();
+    if (io) {
+      io.emit('worker_availability_changed', {
+        workerId: worker._id.toString(),
+        available: worker.available,
+      });
+    }
+
     res.json({ message: 'Profile updated', worker });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
 });
 
-module.exports = router;
+module.exports = router;

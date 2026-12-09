@@ -13,7 +13,8 @@ import {
   IconCreditCard,
   IconDollarSign,
   IconCheckCircle,
-  IconReceipt
+  IconReceipt,
+  IconLocation
 } from '../components/Icons';
 import { useSocket } from '../context/SocketContext';
 import ChatModal from '../components/ChatModal';
@@ -22,6 +23,7 @@ import PaymentModal from '../components/PaymentModal';
 
 export default function WorkerDashboard() {
   const [jobs, setJobs] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
   const [loading, setLoading] = useState(false);
   const [actionId, setActionId] = useState(null);
   const [available, setAvailable] = useState(true);
@@ -30,6 +32,10 @@ export default function WorkerDashboard() {
   const [activeChatJob, setActiveChatJob] = useState(null);
   const [activeDisputeJob, setActiveDisputeJob] = useState(null);
   const [activeReceiptJob, setActiveReceiptJob] = useState(null);
+  const [activeDetailJob, setActiveDetailJob] = useState(null);
+  const [otpJob, setOtpJob] = useState(null);
+  const [otpInput, setOtpInput] = useState('');
+  const [otpError, setOtpError] = useState('');
   const [earningsData, setEarningsData] = useState(null);
   const navigate = useNavigate();
 
@@ -124,17 +130,44 @@ export default function WorkerDashboard() {
     }
   };
 
-  const updateStatus = async (id, status) => {
+  const updateStatus = async (id, status, otp = '') => {
     setActionId(id);
     try {
-      await API.patch(`/jobs/${id}`, { status });
+      await API.patch(`/jobs/${id}`, status === 'completed' ? { status, otp } : { status });
+      setOtpJob(null);
+      setOtpInput('');
+      setOtpError('');
       fetchJobs();
+      fetchEarnings();
     } catch (err) {
       console.error(err);
-      alert('Failed to update status');
+      const msg = err.response?.data?.message || 'Failed to update status';
+      if (status === 'completed') {
+        setOtpError(msg);
+      } else {
+        alert(msg);
+      }
     } finally {
       setActionId(null);
     }
+  };
+
+  const openCompletionOtpModal = (job) => {
+    setOtpJob(job);
+    setOtpInput('');
+    setOtpError('');
+  };
+
+  const extractJobDetails = (job) => {
+    const rawDesc = job?.description || 'No description provided';
+    if (job?.address && job.address.trim()) {
+      return { cleanDesc: rawDesc, locationText: job.address.trim() };
+    }
+    const match = rawDesc.match(/^(.*)\s*\(Location:\s*(.+)\)$/s);
+    if (match) {
+      return { cleanDesc: match[1].trim() || 'Service requested', locationText: match[2].trim() };
+    }
+    return { cleanDesc: rawDesc, locationText: '' };
   };
 
   const getStatusBadgeStyle = (status) => {
@@ -264,6 +297,35 @@ export default function WorkerDashboard() {
               </div>
             </div>
 
+            {/* Status Filter Tabs */}
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '18px' }}>
+              {['all', 'pending', 'accepted', 'completed', 'rejected'].map((st) => {
+                const count = st === 'all' ? jobs.length : jobs.filter((j) => j.status === st).length;
+                const isActive = statusFilter === st;
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(st)}
+                    style={{
+                      padding: '8px 14px',
+                      borderRadius: '8px',
+                      fontSize: '13.5px',
+                      fontWeight: 600,
+                      border: '1px solid',
+                      cursor: 'pointer',
+                      background: isActive ? 'var(--accent)' : 'var(--bg-secondary)',
+                      color: isActive ? '#ffffff' : 'var(--text-secondary)',
+                      borderColor: isActive ? 'var(--accent)' : 'var(--border-structural)',
+                      textTransform: 'capitalize',
+                    }}
+                  >
+                    {st} ({count})
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Job Requests List */}
             {loading ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
@@ -271,17 +333,23 @@ export default function WorkerDashboard() {
                   <div key={i} className="glass-card skeleton-box" style={{ height: '104px' }} />
                 ))}
               </div>
-            ) : jobs.length === 0 ? (
+            ) : jobs.filter((j) => statusFilter === 'all' || j.status === statusFilter).length === 0 ? (
               <div className="glass-card" style={styles.emptyCard}>
                 <IconClipboard size={40} color="#6b7280" />
-                <h3 style={{ fontSize: '18px', marginTop: '12px' }}>No Job Requests Yet</h3>
+                <h3 style={{ fontSize: '18px', marginTop: '12px' }}>
+                  {statusFilter === 'all' ? 'No Job Requests Yet' : `No ${statusFilter} jobs`}
+                </h3>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '14px', marginTop: '6px' }}>
-                  When customers near your city request your skills, their dispatches will appear here.
+                  {statusFilter === 'all'
+                    ? 'When customers near your city request your skills, their dispatches will appear here.'
+                    : 'Switch tabs above to view other job requests.'}
                 </p>
               </div>
             ) : (
               <div ref={listRef} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {jobs.map(job => (
+                {jobs.filter((j) => statusFilter === 'all' || j.status === statusFilter).map(job => {
+                  const { cleanDesc, locationText } = extractJobDetails(job);
+                  return (
                   <article key={job._id} className="glass-card job-row-anim" style={styles.jobRow}>
                     <div className="worker-row-grid">
                       {/* Col 1: Customer */}
@@ -296,16 +364,20 @@ export default function WorkerDashboard() {
                       </div>
 
                       {/* Col 2: Job Details */}
-                      <div style={{ minWidth: 0 }}>
+                      <div style={{ minWidth: 0, cursor: 'pointer' }} onClick={() => setActiveDetailJob(job)} title="Click to view full request & location">
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                           <span className="mono-label" style={styles.skillTag}>{job.skill}</span>
                           <span className="mono-label" style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
                             ₹{job.amount || 500}
                           </span>
                         </div>
-                        <p style={styles.descText}>
-                          {job.description || 'No description provided'}
-                        </p>
+                        <p style={styles.descText}>{cleanDesc}</p>
+                        {locationText && (
+                          <p style={{ fontSize: '12.5px', color: 'var(--accent)', marginTop: '3px', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <IconLocation size={12} color="var(--accent)" />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{locationText}</span>
+                          </p>
+                        )}
                       </div>
 
                       {/* Col 3: Statuses */}
@@ -331,11 +403,21 @@ export default function WorkerDashboard() {
                         <button
                           className="btn-secondary"
                           style={styles.actionBtn}
-                          onClick={() => setActiveChatJob(job)}
+                          onClick={() => setActiveDetailJob(job)}
                         >
-                          <IconMessage size={14} color="var(--text-primary)" />
-                          <span>Chat</span>
+                          <span>Details</span>
                         </button>
+
+                        {job.status !== 'pending' && (
+                          <button
+                            className="btn-secondary"
+                            style={styles.actionBtn}
+                            onClick={() => setActiveChatJob(job)}
+                          >
+                            <IconMessage size={14} color="var(--text-primary)" />
+                            <span>{job.status === 'accepted' ? 'Chat' : 'Chat History'}</span>
+                          </button>
+                        )}
 
                         <button
                           className="btn-secondary"
@@ -383,7 +465,7 @@ export default function WorkerDashboard() {
                           <button
                             className="btn-primary"
                             style={styles.actionBtn}
-                            onClick={() => updateStatus(job._id, 'completed')}
+                            onClick={() => openCompletionOtpModal(job)}
                             disabled={actionId === job._id}
                           >
                             {actionId === job._id ? <span style={styles.btnSpinner} /> : 'Complete'}
@@ -392,7 +474,8 @@ export default function WorkerDashboard() {
                       </div>
                     </div>
                   </article>
-                ))}
+                  );
+                })}
               </div>
             )}
           </>
@@ -417,6 +500,181 @@ export default function WorkerDashboard() {
             job={activeReceiptJob}
             onClose={() => setActiveReceiptJob(null)}
           />
+        )}
+
+        {/* Full Job Request Details Modal */}
+        {activeDetailJob && (() => {
+          const { cleanDesc, locationText } = extractJobDetails(activeDetailJob);
+          return (
+            <div style={styles.modalOverlay} onClick={() => setActiveDetailJob(null)}>
+              <div className="glass-card slide-up" style={styles.detailModal} onClick={(e) => e.stopPropagation()}>
+                <div style={styles.detailHeader}>
+                  <div>
+                    <span className="mono-label" style={{ color: 'var(--accent)' }}>JOB REQUEST DETAILS</span>
+                    <h2 style={{ fontSize: '21px', marginTop: '4px' }}>{activeDetailJob.customer?.name}</h2>
+                    <p style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>{activeDetailJob.customer?.email}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDetailJob(null)}
+                    style={styles.closeModalBtn}
+                    aria-label="Close details"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
+                  <span className="mono-label" style={{ ...styles.statusBadge, ...getStatusBadgeStyle(activeDetailJob.status) }}>
+                    {activeDetailJob.status.toUpperCase()}
+                  </span>
+                  <span className="mono-label" style={styles.skillTag}>{activeDetailJob.skill}</span>
+                  <span className="mono-label" style={{ ...styles.skillTag, fontWeight: 700 }}>
+                    ₹{activeDetailJob.amount || 500}
+                  </span>
+                  <span className="mono-label" style={{ color: 'var(--text-muted)', alignSelf: 'center', marginLeft: 'auto' }}>
+                    {new Date(activeDetailJob.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+
+                <div style={styles.detailSection}>
+                  <span className="mono-label" style={{ color: 'var(--text-muted)' }}>WORK DESCRIPTION</span>
+                  <p style={{ fontSize: '15px', lineHeight: 1.6, color: 'var(--text-primary)', marginTop: '6px', whiteSpace: 'pre-wrap' }}>
+                    {cleanDesc}
+                  </p>
+                </div>
+
+                <div style={styles.detailSection}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="mono-label" style={{ color: 'var(--text-muted)' }}>SERVICE LOCATION / ADDRESS</span>
+                    {locationText && (
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationText)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontSize: '13px', fontWeight: 600, color: 'var(--accent)', textDecoration: 'none' }}
+                      >
+                        Open in Google Maps ↗
+                      </a>
+                    )}
+                  </div>
+                  <p style={{ fontSize: '15px', lineHeight: 1.55, color: locationText ? 'var(--text-primary)' : 'var(--text-muted)', marginTop: '6px', display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                    <IconLocation size={16} color={locationText ? 'var(--accent)' : 'var(--text-muted)'} />
+                    <span>{locationText || 'No specific address provided — message customer in Chat for exact location.'}</span>
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '18px', paddingTop: '14px', borderTop: '1px solid var(--border-structural)' }}>
+                  {activeDetailJob.status !== 'pending' && (
+                    <button
+                      className="btn-secondary"
+                      style={styles.actionBtn}
+                      onClick={() => {
+                        const j = activeDetailJob;
+                        setActiveDetailJob(null);
+                        setActiveChatJob(j);
+                      }}
+                    >
+                      <IconMessage size={14} color="var(--text-primary)" />
+                      <span>{activeDetailJob.status === 'accepted' ? 'Chat with Customer' : 'Chat History'}</span>
+                    </button>
+                  )}
+
+                  {activeDetailJob.status === 'pending' && (
+                    <>
+                      <button
+                        className="btn-primary"
+                        style={{ ...styles.actionBtn, marginLeft: 'auto' }}
+                        onClick={() => {
+                          updateStatus(activeDetailJob._id, 'accepted');
+                          setActiveDetailJob(null);
+                        }}
+                      >
+                        Accept Job
+                      </button>
+                      <button
+                        className="btn-secondary"
+                        style={styles.actionBtn}
+                        onClick={() => {
+                          updateStatus(activeDetailJob._id, 'rejected');
+                          setActiveDetailJob(null);
+                        }}
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+
+                  {activeDetailJob.status === 'accepted' && (
+                    <button
+                      className="btn-primary"
+                      style={{ ...styles.actionBtn, marginLeft: 'auto' }}
+                      onClick={() => {
+                        const j = activeDetailJob;
+                        setActiveDetailJob(null);
+                        openCompletionOtpModal(j);
+                      }}
+                    >
+                      Mark Completed
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* 4-Digit Completion Code Verification Modal */}
+        {otpJob && (
+          <div style={styles.modalOverlay} onClick={() => setOtpJob(null)}>
+            <div className="glass-card slide-up" style={{ ...styles.detailModal, maxWidth: '420px' }} onClick={(e) => e.stopPropagation()}>
+              <div style={styles.detailHeader}>
+                <div>
+                  <span className="mono-label" style={{ color: 'var(--accent)' }}>VERIFY COMPLETION</span>
+                  <h2 style={{ fontSize: '20px', marginTop: '4px' }}>Enter Customer Code</h2>
+                </div>
+                <button type="button" onClick={() => setOtpJob(null)} style={styles.closeModalBtn} aria-label="Close">
+                  ×
+                </button>
+              </div>
+              <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '14px' }}>
+                Ask <strong>{otpJob.customer?.name}</strong> for the 4-digit completion code shown on their booking page.
+              </p>
+              {otpError && (
+                <div style={{ padding: '10px 12px', background: 'rgba(239, 68, 68, 0.1)', border: '1px solid #ef4444', borderRadius: '8px', color: '#ef4444', fontSize: '13.5px', marginBottom: '12px' }}>
+                  {otpError}
+                </div>
+              )}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  updateStatus(otpJob._id, 'completed', otpInput);
+                }}
+                style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={4}
+                  className="modern-input"
+                  placeholder="Enter 4-digit code (e.g. 4829)"
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, ''))}
+                  style={{ fontSize: '20px', textAlign: 'center', letterSpacing: '0.25em', fontWeight: 700 }}
+                  autoFocus
+                  required
+                />
+                <div style={{ display: 'flex', gap: '10px' }}>
+                  <button type="button" className="btn-secondary" onClick={() => setOtpJob(null)} style={{ flex: 1 }}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-primary" disabled={actionId === otpJob._id || otpInput.length < 4} style={{ flex: 1 }}>
+                    {actionId === otpJob._id ? 'Verifying...' : 'Verify & Complete'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
         )}
       </main>
     </div>
@@ -574,5 +832,49 @@ const styles = {
     borderRadius: '50%',
     animation: 'spin 0.8s linear infinite',
     display: 'inline-block',
+  },
+  modalOverlay: {
+    position: 'fixed',
+    inset: 0,
+    background: 'rgba(0, 0, 0, 0.55)',
+    backdropFilter: 'blur(4px)',
+    zIndex: 9999,
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '16px',
+  },
+  detailModal: {
+    width: '100%',
+    maxWidth: '540px',
+    padding: '24px',
+  },
+  detailHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingBottom: '14px',
+    marginBottom: '14px',
+    borderBottom: '1px solid var(--border-structural)',
+  },
+  closeModalBtn: {
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '8px',
+    width: '32px',
+    height: '32px',
+    fontSize: '18px',
+    color: 'var(--text-secondary)',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailSection: {
+    padding: '14px',
+    background: 'var(--bg-inset)',
+    border: '1px solid var(--border-structural)',
+    borderRadius: '10px',
+    marginBottom: '12px',
   },
 };

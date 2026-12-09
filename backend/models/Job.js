@@ -5,7 +5,9 @@ const jobSchema = new mongoose.Schema({
   worker: { type: mongoose.Schema.Types.ObjectId, ref: 'Worker', required: true },
   skill: { type: String, required: true },
   description: { type: String },
-  status: { type: String, enum: ['pending', 'accepted', 'rejected', 'completed'], default: 'pending' },
+  address: { type: String, default: '' },
+  status: { type: String, enum: ['pending', 'accepted', 'rejected', 'completed', 'cancelled'], default: 'pending' },
+  completionOtp: { type: String },
   amount: { type: Number, default: 500 },
   currency: { type: String, default: 'INR' },
   paymentStatus: { type: String, enum: ['unpaid', 'paid', 'refunded'], default: 'unpaid' },
@@ -18,5 +20,8 @@ const jobSchema = new mongoose.Schema({
   },
   review: { type: mongoose.Schema.Types.ObjectId, ref: 'Review' },
 }, { timestamps: true });
+
+jobSchema.index({ worker: 1, status: 1, createdAt: -1 });
+jobSchema.index({ customer: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Job', jobSchema);

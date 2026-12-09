@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const router = express.Router();
 const Job = require('../models/Job');
 const Worker = require('../models/Worker');
@@ -119,7 +120,18 @@ router.post('/create-intent', protect, async (req, res) => {
 // Confirm Payment
 router.post('/confirm', protect, async (req, res) => {
   try {
-    const { jobId, transactionId, gateway = 'sandbox', cardLast4 = '4242' } = req.body;
+    const {
+      jobId,
+      transactionId,
+      orderId,
+      signature,
+      gateway = 'sandbox',
+      cardLast4 = '4242'
+    } = req.body;
+
+    if (gateway === 'sandbox' && process.env.NODE_ENV === 'production') {
+      return res.status(403).json({ message: 'Sandbox payments are disabled in production' });
+    }
 
     const job = await Job.findById(jobId).populate('customer', 'name email');
     if (!job) {
@@ -130,8 +142,37 @@ router.post('/confirm', protect, async (req, res) => {
       return res.status(403).json({ message: 'Unauthorized payment confirmation' });
     }
 
+    if (job.status !== 'accepted' && job.status !== 'completed') {
+      return res.status(400).json({ message: 'Payment can only be confirmed for accepted or completed jobs' });
+    }
+
     if (job.paymentStatus === 'paid') {
       return res.status(400).json({ message: 'Job is already marked as paid' });
+    }
+
+    // Gateway verification
+    if (gateway === 'stripe' && process.env.STRIPE_SECRET_KEY) {
+      if (!transactionId) {
+        return res.status(400).json({ message: 'Stripe payment intent ID is required' });
+      }
+      const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+      const intent = await stripe.paymentIntents.retrieve(transactionId);
+      if (!intent || intent.status !== 'succeeded' || intent.metadata?.jobId !== job._id.toString()) {
+        return res.status(400).json({ message: 'Stripe payment verification failed' });
+      }
+    } else if (gateway === 'razorpay' && process.env.RAZORPAY_KEY_SECRET) {
+      if (!orderId || !transactionId || !signature) {
+        return res.status(400).json({ message: 'Razorpay payment verification parameters missing' });
+      }
+      const expectedSig = crypto
+        .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+        .update(`${orderId}|${transactionId}`)
+        .digest('hex');
+      if (expectedSig !== signature) {
+        return res.status(400).json({ message: 'Razorpay signature verification failed' });
+      }
+    } else if (!transactionId || typeof transactionId !== 'string') {
+      return res.status(400).json({ message: 'Valid transactionId is required' });
     }
 
     const worker = await Worker.findById(job.worker).populate('user', 'name email');

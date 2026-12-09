@@ -23,6 +23,7 @@ export default function MyRequests() {
   const [activeChatJob, setActiveChatJob] = useState(null);
   const [activeDisputeJob, setActiveDisputeJob] = useState(null);
   const [activePaymentJob, setActivePaymentJob] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
 
   const listRef = useRef(null);
 
@@ -101,11 +102,25 @@ export default function MyRequests() {
     }
   };
 
+  const handleCancelJob = async (jobId) => {
+    if (!window.confirm('Cancel this pending booking request?')) return;
+    setCancellingId(jobId);
+    try {
+      await API.patch(`/jobs/${jobId}/cancel`);
+      fetchRequests();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to cancel request');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
   const getStatusStyle = (status) => {
     switch (status) {
       case 'accepted':
         return { background: 'var(--accent-subtle)', color: 'var(--accent)', border: '1px solid var(--accent)' };
       case 'rejected':
+      case 'cancelled':
         return { background: 'var(--bg-inset)', color: 'var(--text-muted)', border: '1px solid var(--border-structural)' };
       case 'completed':
         return { background: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', border: '1px solid rgba(34, 197, 94, 0.4)' };
@@ -218,14 +233,26 @@ export default function MyRequests() {
 
                   {/* Col 4: Actions */}
                   <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                    <button
-                      className="btn-secondary"
-                      style={styles.actionBtn}
-                      onClick={() => setActiveChatJob(job)}
-                    >
-                      <IconMessage size={14} color="var(--text-primary)" />
-                      <span>Chat</span>
-                    </button>
+                    {job.status === 'pending' && (
+                      <button
+                        className="btn-secondary"
+                        style={styles.actionBtn}
+                        onClick={() => handleCancelJob(job._id)}
+                        disabled={cancellingId === job._id}
+                      >
+                        {cancellingId === job._id ? 'Cancelling...' : 'Cancel Request'}
+                      </button>
+                    )}
+                    {job.status !== 'pending' && (
+                      <button
+                        className="btn-secondary"
+                        style={styles.actionBtn}
+                        onClick={() => setActiveChatJob(job)}
+                      >
+                        <IconMessage size={14} color="var(--text-primary)" />
+                        <span>{job.status === 'accepted' ? 'Chat' : 'Chat History'}</span>
+                      </button>
+                    )}
 
                     <button
                       className="btn-secondary"
@@ -260,6 +287,21 @@ export default function MyRequests() {
                     )}
                   </div>
                 </div>
+
+                {/* Completion OTP Banner for Accepted Jobs */}
+                {job.status === 'accepted' && job.completionOtp && (
+                  <div style={styles.otpBanner}>
+                    <div>
+                      <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--accent)' }}>
+                        Work Completion Code:
+                      </span>{' '}
+                      <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+                        Share this 4-digit code with your worker only after the work is finished.
+                      </span>
+                    </div>
+                    <span style={styles.otpCode}>{job.completionOtp}</span>
+                  </div>
+                )}
 
                 {/* Review Section for Completed Jobs */}
                 {job.status === 'completed' && (
@@ -511,5 +553,28 @@ const styles = {
     borderRadius: '50%',
     animation: 'spin 0.8s linear infinite',
     display: 'inline-block',
+  },
+  otpBanner: {
+    marginTop: '12px',
+    padding: '10px 14px',
+    borderRadius: '8px',
+    background: 'var(--accent-subtle)',
+    border: '1px solid var(--accent)',
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
+    flexWrap: 'wrap',
+  },
+  otpCode: {
+    fontFamily: 'var(--font-heading)',
+    fontSize: '18px',
+    fontWeight: '800',
+    letterSpacing: '0.18em',
+    color: 'var(--accent)',
+    background: 'var(--bg-secondary)',
+    padding: '4px 12px',
+    borderRadius: '6px',
+    border: '1px solid var(--accent)',
   },
 };

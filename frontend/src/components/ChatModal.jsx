@@ -182,28 +182,36 @@ export default function ChatModal({ isOpen, onClose, job, recipientName, recipie
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Bar */}
-        <form onSubmit={handleSendMessage} style={styles.inputBar}>
-          <input
-            type="text"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            placeholder="Type your message... (Enter to send)"
-            style={styles.inputField}
-            autoFocus
-          />
-          <button
-            type="submit"
-            disabled={!inputText.trim() || sending}
-            style={{
-              ...styles.sendBtn,
-              opacity: !inputText.trim() || sending ? 0.5 : 1,
-              cursor: !inputText.trim() || sending ? 'not-allowed' : 'pointer'
-            }}
-          >
-            <IconSend size={16} color="#09090b" />
-          </button>
-        </form>
+        {/* Input Bar (only active while job is accepted) */}
+        {job.status === 'accepted' ? (
+          <form onSubmit={handleSendMessage} style={styles.inputBar}>
+            <input
+              type="text"
+              value={inputText}
+              onChange={(e) => setInputText(e.target.value)}
+              placeholder="Type your message... (Enter to send)"
+              style={styles.inputField}
+              autoFocus
+            />
+            <button
+              type="submit"
+              disabled={!inputText.trim() || sending}
+              style={{
+                ...styles.sendBtn,
+                opacity: !inputText.trim() || sending ? 0.5 : 1,
+                cursor: !inputText.trim() || sending ? 'not-allowed' : 'pointer'
+              }}
+            >
+              <IconSend size={16} color="#09090b" />
+            </button>
+          </form>
+        ) : (
+          <div style={{ padding: '12px 16px', textAlign: 'center', borderTop: '1px solid var(--border-structural)', background: 'var(--bg-inset)', fontSize: '13px', color: 'var(--text-secondary)' }}>
+            {job.status === 'pending'
+              ? 'Chat will open once the worker accepts this job.'
+              : 'This job is closed. Chat history is read-only.'}
+          </div>
+        )}
       </div>
     </div>
   );

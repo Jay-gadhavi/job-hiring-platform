@@ -2,9 +2,11 @@ import { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import API from '../api/axios';
 import { useNavigate } from 'react-router-dom';
+import { useSocket } from '../context/SocketContext';
 import NotificationBell from '../components/NotificationBell';
 import ThemeToggle from '../components/ThemeToggle';
 import LocalRadarCanvas from '../components/LocalRadarCanvas';
+import BookingModal from '../components/BookingModal';
 import {
   IconClipboard,
   IconUser,
@@ -25,14 +27,16 @@ export default function Home() {
   const [skill, setSkill] = useState('');
   const [city, setCity] = useState('');
   const [loading, setLoading] = useState(false);
-  const [requestingId, setRequestingId] = useState(null);
   const [useGps, setUseGps] = useState(false);
   const [gpsCoords, setGpsCoords] = useState(null);
   const [radius, setRadius] = useState(25);
   const [locatingUser, setLocatingUser] = useState(false);
   const [viewMode, setViewMode] = useState('list');
   const [selectedWorkerId, setSelectedWorkerId] = useState(null);
+  const [bookingWorker, setBookingWorker] = useState(null);
+  const [toastMsg, setToastMsg] = useState('');
   const navigate = useNavigate();
+  const { socket } = useSocket();
   const user = JSON.parse(localStorage.getItem('user'));
 
   const [expandedWorkerId, setExpandedWorkerId] = useState(null);
@@ -95,6 +99,18 @@ export default function Home() {
     fetchWorkers(false, null, 25, '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Live worker availability updates via Socket.io
+  useEffect(() => {
+    if (!socket) return;
+    const handleAvailabilityChanged = ({ workerId, available }) => {
+      setWorkers((prev) =>
+        prev.map((w) => (String(w._id) === String(workerId) ? { ...w, available } : w))
+      );
+    };
+    socket.on('worker_availability_changed', handleAvailabilityChanged);
+    return () => socket.off('worker_availability_changed', handleAvailabilityChanged);
+  }, [socket]);
 
   const fetchWorkers = async (isGps = useGps, coords = gpsCoords, rad = radius, skillOverride = null) => {
     setLoading(true);
@@ -179,22 +195,13 @@ export default function Home() {
     navigate('/login');
   };
 
-  const requestJob = async (workerId, workerSkill, amount) => {
-    setRequestingId(workerId);
-    try {
-      await API.post('/jobs/request', {
-        workerId,
-        skill: workerSkill,
-        description: 'Need service',
-        amount: amount || 500
-      });
-      alert('Job request sent successfully!');
-    } catch (err) {
-      console.error(err);
-      alert(err.response?.data?.message || 'Failed to send request');
-    } finally {
-      setRequestingId(null);
-    }
+  const showToast = (msg) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3500);
+  };
+
+  const openBookingModal = (worker) => {
+    setBookingWorker(worker);
   };
 
   const currentUserId = user?.id || user?._id;
@@ -362,8 +369,7 @@ export default function Home() {
                 selectedWorkerId={selectedWorkerId}
                 onSelectWorker={handleSelectRadarWorker}
                 canBook={user?.role === 'customer'}
-                requestingId={requestingId}
-                onBookWorker={(w) => requestJob(w._id, w.skills?.[0], w.hourlyRate)}
+                onBookWorker={(w) => openBookingModal(w)}
               />
             </div>
           </aside>
@@ -540,13 +546,13 @@ export default function Home() {
                             <button
                               className="btn-primary"
                               style={{ padding: '10px 18px', fontSize: '14px', whiteSpace: 'nowrap' }}
-                              onClick={() => requestJob(w._id, w.skills[0], w.hourlyRate)}
-                              disabled={requestingId === w._id}
+                              onClick={() => openBookingModal(w)}
+                              disabled={!w.available}
                             >
-                              {requestingId === w._id ? <span style={styles.btnSpinner} /> : 'Book Now'}
+                              {w.available ? 'Book Now' : 'Busy'}
                             </button>
                           )}
-                          {w.phone && (
+                          {user?.role !== 'worker' && w.phone && (
                             <a
                               href={`tel:${w.phone}`}
                               className="btn-secondary"
@@ -570,7 +576,9 @@ export default function Home() {
                         <div style={styles.reviewsListContainer} className="slide-up">
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
                             <h4 style={styles.reviewsListTitle}>Customer Reviews</h4>
-                            <span style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>Phone: {w.phone}</span>
+                            {user?.role !== 'worker' && w.phone && (
+                              <span style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>Phone: {w.phone}</span>
+                            )}
                           </div>
                           {!workerReviews[w._id] ? (
                             <div style={styles.reviewsLoader}><span style={styles.btnSpinner} /></div>
@@ -642,9 +650,11 @@ export default function Home() {
                         <span style={{ fontSize: '13.5px', color: 'var(--text-secondary)' }}>
                           {w.experience} yrs exp
                         </span>
-                        <a href={`tel:${w.phone}`} style={{ fontSize: '13.5px', color: 'var(--accent)', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                          <IconPhone size={13} color="var(--accent)" /> {w.phone}
-                        </a>
+                        {user?.role !== 'worker' && w.phone && (
+                          <a href={`tel:${w.phone}`} style={{ fontSize: '13.5px', color: 'var(--accent)', fontWeight: 600, textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                            <IconPhone size={13} color="var(--accent)" /> {w.phone}
+                          </a>
+                        )}
                       </div>
 
                       <div style={{ display: 'flex', gap: '8px', marginTop: 'auto', flexWrap: 'wrap' }}>
@@ -652,10 +662,10 @@ export default function Home() {
                           <button
                             className="btn-primary"
                             style={{ flex: 1, padding: '10px 14px', fontSize: '14px' }}
-                            onClick={() => requestJob(w._id, w.skills[0], w.hourlyRate)}
-                            disabled={requestingId === w._id}
+                            onClick={() => openBookingModal(w)}
+                            disabled={!w.available}
                           >
-                            {requestingId === w._id ? <span style={styles.btnSpinner} /> : 'Book Now'}
+                            {w.available ? 'Book Now' : 'Busy'}
                           </button>
                         )}
                         <button
@@ -707,6 +717,19 @@ export default function Home() {
           </section>
         </div>
       </main>
+
+      <BookingModal
+        worker={bookingWorker}
+        onClose={() => setBookingWorker(null)}
+        onBooked={(w) => showToast(`Booking request sent to ${w.user?.name?.trim() || 'worker'}!`)}
+      />
+
+      {toastMsg && (
+        <div style={styles.toastBanner} className="slide-up">
+          <span>✓</span>
+          <span>{toastMsg}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -1131,5 +1154,21 @@ const styles = {
     flexDirection: 'column',
     alignItems: 'center',
     gap: '10px',
+  },
+  toastBanner: {
+    position: 'fixed',
+    bottom: '24px',
+    right: '24px',
+    zIndex: 9999,
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    padding: '14px 20px',
+    background: 'var(--success)',
+    color: '#ffffff',
+    borderRadius: '10px',
+    fontWeight: '600',
+    fontSize: '14.5px',
+    boxShadow: '0 10px 25px rgba(0, 0, 0, 0.25)',
   },
 };

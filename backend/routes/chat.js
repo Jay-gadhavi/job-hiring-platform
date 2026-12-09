@@ -48,6 +48,14 @@ router.post('/:jobId', protect, async (req, res) => {
       return res.status(404).json({ message: 'Job not found' });
     }
 
+    if (job.status !== 'accepted') {
+      const msg =
+        job.status === 'pending'
+          ? 'Chat is available only after the worker accepts this job.'
+          : 'This job is closed. Chat is now read-only.';
+      return res.status(400).json({ message: msg });
+    }
+
     let receiverId;
     if (job.customer.toString() === req.user.id) {
       receiverId = job.worker.user;

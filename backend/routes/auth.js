@@ -5,7 +5,18 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
 router.post('/register', async (req, res) => {
-  const { name, email, password, role } = req.body;
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+  const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+  const { role } = req.body;
+
+  if (!name || !email || !password) {
+    return res.status(400).json({ message: 'Name, email, and password are required' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ message: 'Password must be at least 6 characters' });
+  }
+
   try {
     const exists = await User.findOne({ email });
     if (exists) return res.status(400).json({ message: 'User already exists' });
@@ -24,7 +35,13 @@ router.post('/register', async (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+  if (!email || !password) {
+    return res.status(400).json({ message: 'Email and password are required' });
+  }
+
   try {
     const user = await User.findOne({ email });
     if (!user) return res.status(400).json({ message: 'Invalid credentials' });
@@ -42,10 +59,13 @@ router.post('/login', async (req, res) => {
 const protect = require('../middleware/auth');
 
 router.post('/make-me-admin', protect, async (req, res) => {
+  const configuredSecret = process.env.ADMIN_SECRET_KEY;
+  if (!configuredSecret) {
+    return res.status(403).json({ message: 'Admin promotion is disabled' });
+  }
+
   const { adminSecret } = req.body;
-  const configuredSecret = process.env.ADMIN_SECRET_KEY || 'skillhire_admin_secret_key_2026';
-  
-  if (adminSecret !== configuredSecret) {
+  if (!adminSecret || adminSecret !== configuredSecret) {
     return res.status(403).json({ message: 'Invalid admin secret key' });
   }
 
@@ -63,4 +83,4 @@ router.post('/make-me-admin', protect, async (req, res) => {
   }
 });
 
-module.exports = router;
+module.exports = router;

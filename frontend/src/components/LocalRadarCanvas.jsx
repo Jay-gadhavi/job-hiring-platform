@@ -475,7 +475,7 @@ export default function LocalRadarCanvas({
           </div>
 
           <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-            {selectedWorker.phone && (
+            {canBook && selectedWorker.phone && (
               <a
                 href={`tel:${selectedWorker.phone}`}
                 className="btn-secondary"

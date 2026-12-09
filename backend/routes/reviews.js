@@ -15,9 +15,10 @@ router.post('/', protect, async (req, res) => {
   }
 
   const { jobId, rating, comment } = req.body;
+  const numericRating = Number(rating);
 
-  if (!jobId || !rating) {
-    return res.status(400).json({ message: 'Job ID and rating are required' });
+  if (!jobId || !Number.isFinite(numericRating) || numericRating < 1 || numericRating > 5) {
+    return res.status(400).json({ message: 'Job ID and a rating between 1 and 5 are required' });
   }
 
   try {
@@ -48,8 +49,8 @@ router.post('/', protect, async (req, res) => {
       customer: req.user.id,
       worker: job.worker,
       job: jobId,
-      rating: Number(rating),
-      comment
+      rating: Math.round(numericRating),
+      comment: typeof comment === 'string' ? comment.trim() : ''
     });
 
     // Link the review to the Job

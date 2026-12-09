@@ -25,5 +25,7 @@ const workerSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 workerSchema.index({ location: '2dsphere' });
+workerSchema.index({ available: 1, city: 1, averageRating: -1 });
+workerSchema.index({ user: 1 }, { unique: true });
 
-module.exports = mongoose.model('Worker', workerSchema);
+module.exports = mongoose.model('Worker', workerSchema);
