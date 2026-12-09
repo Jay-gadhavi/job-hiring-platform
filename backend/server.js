@@ -14,17 +14,25 @@ const server = http.createServer(app);
 // Initialize Socket.io
 initSocket(server);
 
-// CORS allowlist (local dev + configured production frontend)
+// CORS allowlist (local dev + Vercel production/preview + configured CLIENT_URL)
 const allowedOrigins = [
   'http://localhost:3000',
   'http://127.0.0.1:3000',
+  'https://job-hiring-platform-liard.vercel.app',
   ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((u) => u.trim()) : []),
 ];
+
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  if (allowedOrigins.includes(origin)) return true;
+  if (/^https:\/\/job-hiring-platform[a-z0-9-]*\.vercel\.app$/.test(origin)) return true;
+  return false;
+};
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (isAllowedOrigin(origin)) {
         return callback(null, true);
       }
       return callback(new Error('Not allowed by CORS'));
