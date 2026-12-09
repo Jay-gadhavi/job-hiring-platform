@@ -119,13 +119,14 @@ export default function Home() {
     navigate('/login');
   };
 
-  const requestJob = async (workerId, skill) => {
+  const requestJob = async (workerId, skill, amount) => {
     setRequestingId(workerId);
     try {
       await API.post('/jobs/request', {
         workerId,
         skill,
-        description: 'Need service'
+        description: 'Need service',
+        amount: amount || 500
       });
       alert('Job request sent successfully!');
     } catch (err) {
@@ -366,10 +367,13 @@ export default function Home() {
                     ))}
                   </div>
 
-                  {/* Experience and Bio */}
-                  <p style={styles.exp}>
-                    <IconStar size={13} color="#a1a1aa" fill="#a1a1aa" /> <strong>{w.experience} years</strong> experience
-                  </p>
+                  {/* Experience and Rate */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <p style={{ ...styles.exp, margin: 0 }}>
+                      <IconStar size={13} color="#a1a1aa" fill="#a1a1aa" /> <strong>{w.experience} years</strong> exp
+                    </p>
+                    <span style={styles.rateBadge}>₹{w.hourlyRate || 350}/hr</span>
+                  </div>
                   <p style={styles.bio}>{w.bio || 'Professional skilled worker offering quality services at reasonable rates.'}</p>
 
                   {/* Footer status & details */}
@@ -403,13 +407,13 @@ export default function Home() {
                     <button
                       className="btn-primary"
                       style={styles.bookBtn}
-                      onClick={() => requestJob(w._id, w.skills[0])}
+                      onClick={() => requestJob(w._id, w.skills[0], w.hourlyRate)}
                       disabled={requestingId === w._id}
                     >
                       {requestingId === w._id ? (
                         <span style={styles.btnSpinner}></span>
                       ) : (
-                        'Request Services'
+                        `Hire (${w.skills[0] || 'Service'})`
                       )}
                     </button>
                   )}
@@ -855,6 +859,17 @@ const styles = {
     height: '40px',
     fontSize: '13px',
     borderRadius: '8px'
+  },
+  rateBadge: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    padding: '4px 10px',
+    borderRadius: '12px',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    border: '1px solid rgba(255, 255, 255, 0.15)',
+    color: '#ffffff',
+    fontSize: '12px',
+    fontWeight: '600'
   },
   emptyContainer: {
     padding: '60px 40px',

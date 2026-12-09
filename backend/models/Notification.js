@@ -6,7 +6,7 @@ const notificationSchema = new mongoose.Schema({
   message: { type: String, required: true },
   type: { 
     type: String, 
-    enum: ['job_request', 'job_status', 'review', 'dispute_alert', 'dispute_resolution'], 
+    enum: ['job_request', 'job_status', 'review', 'dispute_alert', 'dispute_resolution', 'payment_received', 'payment_refunded'], 
     default: 'job_status' 
   },
   relatedId: { type: mongoose.Schema.Types.ObjectId },

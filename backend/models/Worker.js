@@ -8,6 +8,7 @@ const workerSchema = new mongoose.Schema({
   phone: { type: String, required: true },
   available: { type: Boolean, default: true },
   bio: { type: String },
+  hourlyRate: { type: Number, default: 350 },
   averageRating: { type: Number, default: 0 },
   numReviews: { type: Number, default: 0 },
   location: {

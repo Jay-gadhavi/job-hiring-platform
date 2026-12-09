@@ -26,6 +26,7 @@ app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/disputes', require('./routes/disputes'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/payments', require('./routes/payments'));
 
 app.get('/', (req, res) => res.send('SkillHire API Running'));
 

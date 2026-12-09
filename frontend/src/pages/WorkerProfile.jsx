@@ -10,6 +10,7 @@ export default function WorkerProfile() {
     experience: '',
     phone: '',
     bio: '',
+    hourlyRate: 350,
     latitude: '',
     longitude: ''
   });
@@ -36,6 +37,7 @@ export default function WorkerProfile() {
           experience: data.experience,
           phone: data.phone,
           bio: data.bio,
+          hourlyRate: data.hourlyRate || 350,
           longitude: coords?.[0] !== undefined && coords?.[0] !== 0 ? coords[0] : '',
           latitude: coords?.[1] !== undefined && coords?.[1] !== 0 ? coords[1] : ''
         });
@@ -86,6 +88,7 @@ export default function WorkerProfile() {
         ...form,
         skills: form.skills.split(',').map(s => s.trim()).filter(Boolean),
         experience: Number(form.experience),
+        hourlyRate: form.hourlyRate ? Number(form.hourlyRate) : 350,
         latitude: form.latitude ? parseFloat(form.latitude) : undefined,
         longitude: form.longitude ? parseFloat(form.longitude) : undefined
       };
@@ -146,8 +149,8 @@ export default function WorkerProfile() {
             <span style={styles.inputHelp}>Separate skills with commas</span>
           </div>
 
-          <div style={{ display: 'flex', gap: '12px' }}>
-            <div style={{ ...styles.inputGroup, flex: 1 }}>
+          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+            <div style={{ ...styles.inputGroup, flex: 1, minWidth: '120px' }}>
               <label style={styles.label}>City</label>
               <input 
                 className="modern-input" 
@@ -158,7 +161,7 @@ export default function WorkerProfile() {
               />
             </div>
             
-            <div style={{ ...styles.inputGroup, flex: 1 }}>
+            <div style={{ ...styles.inputGroup, flex: 1, minWidth: '100px' }}>
               <label style={styles.label}>Exp (Years)</label>
               <input 
                 className="modern-input" 
@@ -167,6 +170,19 @@ export default function WorkerProfile() {
                 placeholder="e.g. 5" 
                 value={form.experience}
                 onChange={e => setForm({ ...form, experience: e.target.value })} 
+                required
+              />
+            </div>
+
+            <div style={{ ...styles.inputGroup, flex: 1, minWidth: '110px' }}>
+              <label style={styles.label}>Rate (₹ / hr)</label>
+              <input 
+                className="modern-input" 
+                type="number"
+                min="50"
+                placeholder="e.g. 450" 
+                value={form.hourlyRate}
+                onChange={e => setForm({ ...form, hourlyRate: e.target.value })} 
                 required
               />
             </div>

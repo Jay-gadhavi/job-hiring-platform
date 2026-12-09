@@ -7,14 +7,15 @@ router.post('/profile', protect, async (req, res) => {
   if (req.user.role !== 'worker') {
     return res.status(403).json({ message: 'Only workers can manage worker profiles' });
   }
-  const { skills, city, experience, phone, bio, latitude, longitude } = req.body;
+  const { skills, city, experience, phone, bio, hourlyRate, latitude, longitude } = req.body;
   try {
     const existing = await Worker.findOne({ user: req.user.id });
     if (existing) return res.status(400).json({ message: 'Profile already exists' });
 
     const workerData = {
       user: req.user.id,
-      skills, city, experience, phone, bio
+      skills, city, experience, phone, bio,
+      hourlyRate: hourlyRate !== undefined ? Number(hourlyRate) : 350
     };
 
     if (latitude !== undefined && longitude !== undefined && latitude !== null && longitude !== null) {
@@ -137,6 +138,9 @@ router.put('/profile', protect, async (req, res) => {
     worker.phone = req.body.phone !== undefined ? req.body.phone : worker.phone;
     worker.bio = req.body.bio !== undefined ? req.body.bio : worker.bio;
     worker.available = req.body.available !== undefined ? req.body.available : worker.available;
+    if (req.body.hourlyRate !== undefined) {
+      worker.hourlyRate = Number(req.body.hourlyRate);
+    }
 
     if (req.body.latitude !== undefined && req.body.longitude !== undefined && req.body.latitude !== null && req.body.longitude !== null) {
       const lat = parseFloat(req.body.latitude);

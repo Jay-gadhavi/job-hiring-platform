@@ -1,0 +1,178 @@
+\chapter{Analysis / Software Requirements Specification (SRS)}
+
+\section{Introduction}
+This chapter specifies the software requirements for the skilled worker hiring platform, including functional capabilities, non-functional constraints, operational environment characteristics, and primary system use cases. These specifications reflect the operational roles within the platform---customer, worker, and administrator---and define the end-to-end service lifecycle.
+
+\section{Overall Description}
+
+\subsection{Product Perspective}
+The system operates as an independent, self-contained full-stack web application. It integrates client-side single-page architecture with a decoupled Node.js and Express.js backend, communicating via RESTful JSON APIs and persistent WebSocket channels powered by Socket.io. For payment settlement, the architecture incorporates native support for live gateways (Stripe and Razorpay) alongside an integrated sandbox simulator. Hyperlocal discovery relies on native MongoDB geospatial capabilities paired with browser-level geolocation APIs.
+
+\subsection{User Classes and Characteristics}
+Three distinct user classes are supported:
+\begin{itemize}
+    \item \textbf{Customer:} Individuals seeking tradespeople for on-demand home or workplace services. Customers search for workers by skill, city, or live GPS proximity, submit job bookings, communicate through live in-app chat, complete payments, raise disputes if necessary, and submit ratings and reviews.
+    \item \textbf{Worker:} Skilled tradespeople offering specialized trade services. Workers maintain profile details (skills, hourly rates, experience, contact details, bio, and GPS coordinates), toggle real-time availability, action incoming job requests, communicate with customers, mark tasks complete, and track accumulated earnings.
+    \item \textbf{Administrator:} Platform operators responsible for system governance. Administrators monitor system-wide analytics (revenue, job counts, active users), oversee user accounts and role allocations, inspect all platform transactions, and arbitrate formal disputes.
+\end{itemize}
+
+\subsection{Assumptions and Dependencies}
+\begin{itemize}
+    \item Users operate modern desktop or mobile web browsers supporting HTML5 Geolocation, WebSockets, and standard ECMAScript.
+    \item Workers provide accurate credentials, experience levels, and service capabilities during onboarding.
+    \item Financial computations assume a default currency of Indian Rupees (INR) with a standard five percent platform commission.
+    \item Client devices grant permission to capture GPS coordinates for proximity-based matching.
+\end{itemize}
+
+\section{Functional Requirements}
+The functional requirements are organized by functional domain.
+
+\subsection{Authentication and Access Control}
+\begin{itemize}
+    \item[FR-1] The system shall permit new users to register as either a customer or a worker, storing passwords as bcrypt hashes with 10 salt rounds.
+    \item[FR-2] The system shall authenticate registered users, issuing signed JSON Web Tokens (JWT) with a seven-day validity duration.
+    \item[FR-3] The system shall block unauthenticated access to protected API endpoints.
+    \item[FR-4] The system shall enforce role-based access control (RBAC), verifying that incoming requests match the required role privileges (customer, worker, or administrator).
+\end{itemize}
+
+\subsection{Worker Discovery and Profile Management}
+\begin{itemize}
+    \item[FR-5] The system shall enable customers to filter workers using case-insensitive text search by skill and city.
+    \item[FR-6] The system shall enable geospatial proximity search, calculating physical distances using MongoDB's \texttt{\$geoNear} aggregation and filtering results within a specified kilometer radius.
+    \item[FR-7] The search endpoint shall exclusively return workers whose availability status is active (\texttt{available = true}).
+    \item[FR-8] Workers shall be able to create and update their professional profile, including skills, city, years of experience, contact phone number, hourly rate, bio, and geographic GPS coordinates.
+\end{itemize}
+
+\subsection{Job Management and Workflow}
+\begin{itemize}
+    \item[FR-9] The system shall permit authenticated customers to submit job requests to a designated worker with a service description and proposed fee.
+    \item[FR-10] The system shall prevent a customer from booking a job with themselves.
+    \item[FR-11] The assigned worker shall be able to accept or decline incoming pending job requests.
+    \item[FR-12] The assigned worker shall be able to update an accepted job to completed status once the physical service is rendered.
+    \item[FR-13] The system shall log and track each job status transition within the database.
+\end{itemize}
+
+\subsection{Real-Time In-App Messaging}
+\begin{itemize}
+    \item[FR-14] The system shall provide an in-app chat interface allowing the customer and assigned worker to exchange messages regarding an active job.
+    \item[FR-15] Chat messages shall be broadcast in real time to the job's WebSocket channel and persisted in the database with timestamps and sender identifiers.
+    \item[FR-16] Access to the job chat history shall be strictly limited to the participating customer, worker, and system administrators.
+\end{itemize}
+
+\subsection{Payment Processing and Settlement}
+\begin{itemize}
+    \item[FR-17] The system shall automatically compute a platform fee of five percent on the base service amount for completed jobs.
+    \item[FR-18] The system shall generate a payment intent binding the payable amount and currency, supporting live Stripe and Razorpay integrations alongside an internal sandbox simulator.
+    \item[FR-19] Upon payment confirmation, the system shall record transaction metadata (gateway identifier, settlement timestamp, receipt number) and update payment status to paid.
+    \item[FR-20] The system shall generate an itemized digital receipt accessible to the involved parties and provide workers with an aggregated earnings breakdown.
+\end{itemize}
+
+\subsection{Reviews and Worker Ratings}
+\begin{itemize}
+    \item[FR-21] The system shall permit a customer to submit a rating (1 to 5 stars) and feedback comment for a completed job.
+    \item[FR-22] The system shall enforce a unique index constraint preventing duplicate reviews for the same job.
+    \item[FR-23] Upon storing a review, the system shall immediately recalculate the worker's average rating and total review count.
+\end{itemize}
+
+\subsection{Dispute Resolution}
+\begin{itemize}
+    \item[FR-24] Either the customer or the worker shall be able to formally raise a dispute on a job by submitting a category reason and detailed description.
+    \item[FR-25] The system shall restrict multiple concurrent active disputes on the same job.
+    \item[FR-26] The system shall dispatch dispute notifications to the counterparty and expose all tickets to platform administrators.
+    \item[FR-27] Administrators shall be able to update dispute statuses (\texttt{open}, \texttt{under\_review}, \texttt{resolved}, \texttt{dismissed}) and record official resolution notes.
+\end{itemize}
+
+\subsection{Administrative Governance and Telemetry}
+\begin{itemize}
+    \item[FR-28] The system shall provide an administrative analytics dashboard summarizing platform metrics, including total users, active jobs, dispute volumes, and accrued platform revenue.
+    \item[FR-29] Administrators shall have the authority to reassign user roles (promote to administrator) or delete accounts.
+    \item[FR-30] Administrators shall be able to review all platform jobs and associated payment statuses.
+\end{itemize}
+
+\subsection{Real-Time Notifications}
+\begin{itemize}
+    \item[FR-31] The system shall generate notification records for job bookings, status changes, payments, chat messages, disputes, and reviews.
+    \item[FR-32] Notifications shall be pushed instantaneously to recipient clients via Socket.io user channels, supported by a thirty-second fallback polling cycle.
+    \item[FR-33] Users shall be able to retrieve, mark as read, or delete notification records.
+\end{itemize}
+
+\section{Non-Functional Requirements}
+\begin{itemize}
+    \item \textbf{Security:} Passwords are encrypted using bcrypt (10 rounds); API requests require signed Bearer JWTs validated via middleware. Administrative routes require explicit role verification. Payment operations follow PCI-DSS scope minimization by never persisting raw cardholder numbers.
+    \item \textbf{Performance:} Geospatial aggregation queries using 2dsphere indexes and text searches are executed within sub-second latencies under normal load conditions. Real-time WebSocket emissions have minimal delivery overhead.
+    \item \textbf{Usability:} The frontend delivers an intuitive, responsive interface adhering to a dark-mode glassmorphism design system built with reusable components and CSS custom variables across all viewports.
+    \item \textbf{Reliability:} State transitions for jobs, disputes, and payments are guarded by defensive backend validations to avoid orphan records, duplicate reviews, or unauthorized actions.
+    \item \textbf{Maintainability:} Backend routing and data logic are partitioned into clean, domain-specific modules (\texttt{auth}, \texttt{workers}, \texttt{jobs}, \texttt{payments}, \texttt{reviews}, \texttt{notifications}, \texttt{chat}, \texttt{disputes}, \texttt{admin}) with corresponding Mongoose models.
+    \item \textbf{Extensibility:} Geospatial coordinates conform to standard GeoJSON schemas, facilitating future mapping integrations. The payment interface supports dynamic gateway provider binding.
+\end{itemize}
+
+\section{Hardware and Software Requirements}
+
+\subsection{Development Environment}
+\begin{itemize}
+    \item Node.js (v18 or higher) and npm package manager
+    \item MongoDB (v6.0 or higher / MongoDB Atlas cloud instance)
+    \item Visual Studio Code IDE
+    \item Postman for RESTful API validation
+    \item Git for version control
+\end{itemize}
+
+\subsection{Client-Side Requirements}
+\begin{itemize}
+    \item Modern web browser (Google Chrome, Mozilla Firefox, Microsoft Edge, Safari) with JavaScript and WebSocket support
+    \item Minimum responsive screen resolution of 360 $\times$ 640 pixels
+    \item Active internet connection
+\end{itemize}
+
+\subsection{Server-Side Requirements}
+\begin{itemize}
+    \item Node.js runtime environment capable of hosting Express HTTP and Socket.io WebSocket servers
+    \item TCP network access to local or cloud-hosted MongoDB instances
+    \item Sufficient storage capacity for document and index persistence
+\end{itemize}
+
+\section{Use Case Overview}
+Table~\ref{tab:usecases} summarizes the primary use cases supported across the three platform user classes.
+
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|p{0.6cm}|p{2.4cm}|p{9.8cm}|}
+\caption{Primary Use Cases} \label{tab:usecases} \\
+\hline
+\textbf{Sr.} & \textbf{Actor} & \textbf{Use Case} \\
+\hline
+\endfirsthead
+\hline
+\textbf{Sr.} & \textbf{Actor} & \textbf{Use Case} \\
+\hline
+\endhead
+\hline
+\endfoot
+
+1 & Customer & Register account and authenticate via login \\ \hline
+2 & Customer & Search for workers by skill, city, and GPS proximity radius \\ \hline
+3 & Customer & Submit job booking request to a selected worker \\ \hline
+4 & Customer & Track status of submitted job requests \\ \hline
+5 & Customer & Communicate with worker in real time via in-app chat \\ \hline
+6 & Customer & Settle payment for completed job and obtain digital receipt \\ \hline
+7 & Customer & Submit review and rating for a completed job \\ \hline
+8 & Customer & Raise a dispute against a job with issue details \\ \hline
+9 & Worker & Register account and configure professional profile and hourly rate \\ \hline
+10 & Worker & Update availability status and device GPS coordinates \\ \hline
+11 & Worker & Review, accept, or decline incoming job requests \\ \hline
+12 & Worker & Update accepted job status to completed \\ \hline
+13 & Worker & Communicate with customer in real time via in-app chat \\ \hline
+14 & Worker & Review accumulated earnings and payment transaction history \\ \hline
+15 & Worker & Raise a dispute against an unresolved booking \\ \hline
+16 & Admin & Access administrative dashboard and review platform metrics \\ \hline
+17 & Admin & Manage user accounts (view profiles, update roles, delete accounts) \\ \hline
+18 & Admin & Inspect all platform jobs and associated payment statuses \\ \hline
+19 & Admin & Arbitrate disputes, record resolution notes, and update dispute status \\ \hline
+20 & All & Receive real-time push notifications, view list, and clear unread alerts \\ \hline
+
+\end{longtable}
+\endgroup
+
+\section{Summary}
+This chapter detailed the functional requirements, non-functional criteria, technical dependencies, and primary use cases across customers, workers, and administrators. Chapter 4 builds upon this analysis to outline the system architecture, database design, state workflows, and user interface structure.

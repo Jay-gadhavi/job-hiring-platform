@@ -1,0 +1,39 @@
+\chapter{Methodology}
+
+\section{Development Approach}
+The system was engineered using an iterative, modular Agile methodology. Rather than attempting a monolithic implementation up front, individual functional subsystems were designed, implemented, and verified independently with Postman and browser testing before downstream dependencies were integrated. This incremental strategy allowed the four-member engineering team to establish solid core foundations---such as JWT authentication, geospatial querying, and WebSocket connection pooling---prior to building higher-level features like real-time in-app chat, payment settlement, and administrative dispute handling.
+
+\section{Tools and Technologies Used}
+The platform is developed entirely using modern open-source web technologies:
+\begin{itemize}
+\item \textbf{Frontend Stack:} React 19 configured as a single-page application, utilizing React Router v7 for client-side routing. Visual presentation is driven by modular CSS with custom design tokens (\texttt{var(--bg-primary)}, \texttt{var(--glass-border)}) and backdrop filters for dark-mode glassmorphism. Axios serves as the HTTP client, and \texttt{socket.io-client} establishes persistent WebSocket sessions for real-time interactivity.
+\item \textbf{Backend Stack:} Node.js runtime with Express.js exposing RESTful APIs across nine dedicated route modules: \texttt{/api/auth}, \texttt{/api/workers}, \texttt{/api/jobs}, \texttt{/api/payments}, \texttt{/api/reviews}, \texttt{/api/notifications}, \texttt{/api/chat}, \texttt{/api/disputes}, and \texttt{/api/admin}.
+\item \textbf{Real-Time Communication:} Socket.io attached directly to the Node.js HTTP server instance, handling room-based broadcasting (\texttt{user\_\{userId\}} and \texttt{job\_\{jobId\}}) for notifications, status changes, and instant chat messages.
+\item \textbf{Database and Persistence:} MongoDB paired with the Mongoose Object Data Modeling (ODM) library, defining the seven data schemas and providing geospatial indexing (\texttt{2dsphere}) for coordinate-based distance queries.
+\item \textbf{Security and Cryptography:} \texttt{bcryptjs} for password salting and hashing (10 rounds) and \texttt{jsonwebtoken} for signing stateless authorization tokens (7-day validity) in accordance with established REST security literature \cite{dalimunthe2023jwt,gunawan2019jwt}.
+\item \textbf{Payment Infrastructure:} An extensible payment controller integrating official Stripe and Razorpay SDKs with dynamic fallback to an integrated sandbox simulator, enforcing PCI-DSS scope minimization.
+\item \textbf{Development Tooling:} Visual Studio Code, npm for dependency orchestration, Postman for API contract validation, and Git for source control.
+\end{itemize}
+
+\section{Development Process}
+The implementation proceeded through the following structured milestones:
+\begin{enumerate}
+    \item Formulation of functional specifications and user stories covering customers, workers, and administrators.
+    \item Schema modeling for seven Mongoose collections, including GeoJSON point coordinates and index specifications.
+    \item Construction of JWT authentication routines and middleware guards (\texttt{protect} and \texttt{admin}).
+    \item Implementation of worker discovery endpoints combining text pattern matching with MongoDB \texttt{\$geoNear} aggregation for GPS radius filtering.
+    \item Development of the job transaction state engine and status transition handlers.
+    \item Configuration of the Socket.io WebSocket server and client-side \texttt{SocketContext} provider.
+    \item Implementation of real-time in-app messaging and user notification routing via socket channels.
+    \item Construction of the payment settlement pipeline, automated five-percent commission computation, itemized digital receipts, and worker earnings aggregation.
+    \item Development of review submission logic and worker rating aggregation algorithms.
+    \item Engineering of dispute escalation tickets and the administrative governance dashboard.
+    \item Building of responsive React views (\texttt{Home}, \texttt{WorkerDashboard}, \texttt{MyRequests}, \texttt{WorkerProfile}, \texttt{AdminDashboard}) and modal interfaces (\texttt{ChatModal}, \texttt{DisputeModal}, \texttt{PaymentModal}, \texttt{NotificationBell}).
+    \item Comprehensive end-to-end testing across HTTP endpoints, WebSocket room events, and UI interactions.
+\end{enumerate}
+
+\section{Testing Approach}
+A multi-layered manual and workflow-driven testing strategy was applied throughout development. Each endpoint was verified in isolation using Postman to test role authorization boundaries, valid/invalid payloads, and boundary conditions. Client-side integration testing evaluated cross-browser performance, responsive layout rendering, browser GPS coordinate acquisition, WebSocket reconnect resilience, and live synchronization between customer and worker browser windows during active bookings.
+
+\section{Summary}
+This chapter outlined the agile development methodology, technology stack, phased process milestones, and testing strategies. Chapter 6 presents the technical implementation details and representative code for each core module.

@@ -26,11 +26,16 @@ router.post('/request', protect, async (req, res) => {
       return res.status(400).json({ message: "You cannot request yourself" });
     }
 
+    const amount = req.body.amount ? Number(req.body.amount) : (worker.hourlyRate || 500);
+
     const job = await Job.create({
       customer: req.user.id,
       worker: workerId,
       skill,
-      description
+      description,
+      amount,
+      currency: 'INR',
+      paymentStatus: 'unpaid'
     });
 
     // Create Notification for the worker

@@ -1,0 +1,65 @@
+\chapter{Literature Survey}
+
+\section{Introduction}
+Because the proposed system sits at the intersection of a two-sided service marketplace and a full-stack JavaScript implementation, the literature surveyed for this project falls into three broad groups: studies on the structure of India's gig and on-demand economy, prior MERN-stack implementations of marketplace-style applications, and work on authentication and access-control mechanisms for RESTful services. Twelve papers most directly relevant to these three groups are discussed below, followed by a consolidated summary table.
+
+\section{Related Work}
+
+\textbf{Gig-economy and platform-work studies.} An industry report on India's blue-collar workforce found that most skilled and semi-skilled tradespeople still operate outside any organised hiring channel, and are commonly brought on through agents charging a commission, or through word of mouth among friends and family \cite{inc42_2020}. The same report noted that algorithm-driven hiring apps using geo-tagging can reduce reliance on such middlemen, though the apps it surveyed were aimed mostly at salaried blue-collar roles rather than one-off, per-job trade work. A government policy study projected continued, rapid growth in India's digitally mediated workforce, calling out home and personal-care services specifically as a category expected to expand quickly, and argued for platforms that formalise transactions and give workers a measurable trust layer \cite{niti2022} -- a point that maps directly onto the job-lifecycle and rating features built into this project. A separate policy review of the Indian gig economy examined its growth drivers and regulatory concerns, concluding that a fair rating and dispute-resolution mechanism could improve both service quality and worker income security, without proposing any concrete technical architecture to achieve it \cite{ijrias2025}. A related analysis of digitalisation's effect on platform work in India reached similar conclusions from an economic-policy angle, again without addressing the software side of the problem \cite{sciencedirect2025}.
+
+\textbf{MERN-stack marketplace implementations.} A home-rental search platform built on the MERN stack demonstrated real-time, filterable search across property listings along with role-based access for owners and renters, confirming that the stack suits searchable two-sided marketplaces, though its scope stopped at listings and did not involve a stateful job lifecycle \cite{mernrental2025}. A freelancer marketplace combining MERN with Next.js implemented secure authentication, customisable profiles and a booking flow aimed at connecting local freelancers with clients, with an explicit emphasis on locality and security that lines up closely with the goals of this project, though it targeted remote knowledge-work gigs rather than in-person trade services \cite{kumar2025freelancer}. Work applying the Service Locator design pattern to a modified MERN stack looked at how provider discovery could be made more scalable through architectural patterns and alternative data-layer choices; this is directly relevant to the worker-discovery module implemented here, though the cited study addressed design patterns rather than a working end-to-end system \cite{tripathi2025servicelocator}. A rental-property management platform, RENTEASE, used Agile methodology and RESTful API design to digitalise an otherwise paper-based process, and its use of a stateful workflow architecture for formalising an informal transaction closely parallels the job and payment lifecycle built into this project \cite{rentease2025}. An evaluation of a MERN-based e-commerce system reported consistently low page-load latency and reliable transaction handling, attributed to the stack's component-based frontend and asynchronous backend -- a useful data point supporting the choice of MERN here, where responsive search and prompt payment confirmation matter for user experience \cite{irjmets2024ecommerce}. Finally, a study of differentiated on-demand ride-service platforms examined the two-sided dynamics between drivers and riders, noting that the value each side gets from the platform depends on the participation of the other; the same dynamic applies here, where the platform's usefulness to customers depends on worker availability, and its usefulness to workers depends on a steady flow of genuine job requests \cite{pmc2024ride}.
+
+\textbf{Authentication and access control.} A study of JWT-based authentication signed with HMAC-SHA512 showed that stateless, token-based sessions can scale reliably without server-side session storage \cite{dalimunthe2023jwt}, and a complementary study on JWT for interoperable RESTful architectures confirmed that token-based authentication reduces client-server coupling while still supporting fine-grained, claims-based authorisation \cite{gunawan2019jwt}. Both findings directly informed the choice of stateless JWT authentication, paired with role-based middleware guards, used throughout this project's Express.js backend.
+
+\section{Summary of Literature Survey}
+Table~\ref{tab:litreview} summarises the reviewed papers along with their key contribution and the limitation this project tries to build past.
+
+\begingroup
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+\begin{longtable}{|p{0.5cm}|p{2.6cm}|p{4.6cm}|p{4.6cm}|}
+\caption{Summary of Literature Survey} \label{tab:litreview} \\
+\hline
+\textbf{Sr.} & \textbf{Author (Year)} & \textbf{Key Contribution} & \textbf{Limitation} \\
+\hline
+\endfirsthead
+\multicolumn{4}{c}{\tablename\ \thetable{} -- \textit{Continued}} \\
+\hline
+\textbf{Sr.} & \textbf{Author (Year)} & \textbf{Key Contribution} & \textbf{Limitation} \\
+\hline
+\endhead
+\hline
+\endfoot
+
+1 & Inc42 (2020)\cite{inc42_2020} & Documents middleman dependency and referral-based hiring in India's blue-collar workforce & Focuses on salaried gig roles, not per-job trade bookings \\ \hline
+
+2 & NITI Aayog (2022)\cite{niti2022} & Projects rapid growth of home and personal-care platform services & Calls for a trust layer but does not propose one \\ \hline
+
+3 & IJRIAS (2025)\cite{ijrias2025} & Policy review linking fair ratings to worker income security & No technical architecture provided \\ \hline
+
+4 & ScienceDirect (2025)\cite{sciencedirect2025} & Economic analysis of digitalisation's effect on platform work in India & Policy-focused; no software architecture \\ \hline
+
+5 & ResearchGate Preprint (2025)\cite{mernrental2025} & MERN-based real-time, filterable rental-listing search with RBAC & Scoped to listings, not a stateful job lifecycle \\ \hline
+
+6 & Kumar et al. (2025)\cite{kumar2025freelancer} & MERN + Next.js freelancer marketplace with secure auth and booking & Targets remote freelance gigs, not on-site trade work \\ \hline
+
+7 & Tripathi et al. (2025)\cite{tripathi2025servicelocator} & Service Locator pattern for scalable provider discovery & Design-pattern focus; no end-to-end system \\ \hline
+
+8 & IJRASET (2025)\cite{rentease2025} & RENTEASE: Agile, RESTful rental-property management platform & Domain differs (property, not skilled labour) \\ \hline
+
+9 & IRJMETS (2024)\cite{irjmets2024ecommerce} & MERN e-commerce system with low latency and reliable transactions & E-commerce domain; no service-job workflow \\ \hline
+
+10 & PMC/NLM (2024)\cite{pmc2024ride} & Two-sided market analysis of on-demand ride platforms & Ride-hailing focus; not directly a hiring platform \\ \hline
+
+11 & Dalimunthe et al. (2023)\cite{dalimunthe2023jwt} & JWT with HMAC-SHA512 for scalable, stateless REST sessions & Authentication-only scope \\ \hline
+
+12 & Gunawan \& Rahmatulloh (2019)\cite{gunawan2019jwt} & JWT for interoperable, claims-based RESTful authorization & Authentication-only scope \\ \hline
+
+\end{longtable}
+\endgroup
+
+\section{Identified Research Gaps}
+Taken together, the literature confirms three things clearly: that India's informal skilled-trade hiring market needs a structured, trust-building digital channel \cite{inc42_2020,niti2022,ijrias2025,sciencedirect2025}; that the MERN stack is well suited to building two-sided marketplace applications such as rental, freelancing and e-commerce platforms \cite{mernrental2025,kumar2025freelancer,tripathi2025servicelocator,rentease2025,irjmets2024ecommerce}; and that stateless JWT authentication is a mature, well-understood way to secure such platforms \cite{dalimunthe2023jwt,gunawan2019jwt}. What none of the reviewed MERN-stack studies do, however, is combine all of these pieces into a single system that (i) enforces an explicit, auditable job state machine covering the full path from request to completion, payment and review, (ii) computes a worker's reputation from verified, job-linked reviews rather than unstructured feedback, (iii) integrates real-time bidirectional WebSocket synchronization for instant messaging and status dispatching, (iv) embeds an automated payment-settlement and commission calculation directly inside the job lifecycle instead of leaving it outside the system entirely, (v) incorporates geospatial GPS proximity matching, and (vi) provides administrative oversight with formal dispute resolution. This project closes that combined gap within a single, unified full-stack implementation.
+
+\section{Summary}
+This chapter reviewed the literature that shaped the design choices behind the proposed system, spanning the socio-economic case for structured hiring platforms, prior MERN-stack marketplace implementations, and JWT-based authentication research. The next chapter translates the gaps identified here into a concrete set of functional and non-functional requirements for the system.

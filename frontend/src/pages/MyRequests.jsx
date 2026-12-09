@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import API from '../api/axios';
 import { useNavigate } from 'react-router-dom';
 import NotificationBell from '../components/NotificationBell';
-import { IconClipboard, IconStar, IconMessage, IconAlertTriangle } from '../components/Icons';
+import { IconClipboard, IconStar, IconMessage, IconAlertTriangle, IconCreditCard, IconReceipt } from '../components/Icons';
 import { useSocket } from '../context/SocketContext';
 import ChatModal from '../components/ChatModal';
 import DisputeModal from '../components/DisputeModal';
+import PaymentModal from '../components/PaymentModal';
 
 
 export default function MyRequests() {
@@ -20,6 +21,7 @@ export default function MyRequests() {
   const [submittingReview, setSubmittingReview] = useState(false);
   const [activeChatJob, setActiveChatJob] = useState(null);
   const [activeDisputeJob, setActiveDisputeJob] = useState(null);
+  const [activePaymentJob, setActivePaymentJob] = useState(null);
 
 
   useEffect(() => {
@@ -124,6 +126,29 @@ export default function MyRequests() {
     }
   };
 
+  const getPaymentStatusStyle = (status) => {
+    switch (status) {
+      case 'paid':
+        return {
+          background: 'rgba(255, 255, 255, 0.15)',
+          color: '#ffffff',
+          border: '1px solid rgba(255, 255, 255, 0.35)'
+        };
+      case 'refunded':
+        return {
+          background: 'rgba(239, 68, 68, 0.1)',
+          color: '#ef4444',
+          border: '1px solid rgba(239, 68, 68, 0.3)'
+        };
+      default: // unpaid
+        return {
+          background: 'rgba(255, 255, 255, 0.04)',
+          color: '#a1a1aa',
+          border: '1px solid rgba(255, 255, 255, 0.12)'
+        };
+    }
+  };
+
   return (
     <div style={styles.container} className="fade-in">
       <div style={styles.blob1}></div>
@@ -171,9 +196,14 @@ export default function MyRequests() {
                     <h3 style={styles.workerName}>{job.worker?.user?.name || 'Unknown Worker'}</h3>
                     <p style={styles.workerEmail}>{job.worker?.user?.email}</p>
                   </div>
-                  <span style={{ ...styles.statusBadge, ...getStatusStyle(job.status) }}>
-                    {job.status.toUpperCase()}
-                  </span>
+                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ ...styles.statusBadge, ...getStatusStyle(job.status) }}>
+                      {job.status.toUpperCase()}
+                    </span>
+                    <span style={{ ...styles.statusBadge, ...getPaymentStatusStyle(job.paymentStatus) }}>
+                      {job.paymentStatus === 'paid' ? 'PAID' : (job.paymentStatus === 'refunded' ? 'REFUNDED' : 'UNPAID')}
+                    </span>
+                  </div>
                 </div>
 
                 <div style={styles.cardBody}>
@@ -185,6 +215,11 @@ export default function MyRequests() {
                   <div style={styles.detailRow}>
                     <strong style={{ color: 'var(--text-secondary)', minWidth: '100px', display: 'inline-block' }}>Details:</strong>
                     <span style={{ color: 'var(--text-primary)' }}>{job.description || 'No additional description provided'}</span>
+                  </div>
+
+                  <div style={styles.detailRow}>
+                    <strong style={{ color: 'var(--text-secondary)', minWidth: '100px', display: 'inline-block' }}>Amount:</strong>
+                    <span style={{ color: '#ffffff', fontWeight: '600' }}>₹{job.amount || 500}</span>
                   </div>
 
                   <div style={styles.detailRow}>
@@ -293,8 +328,30 @@ export default function MyRequests() {
                       onClick={() => setActiveChatJob(job)}
                     >
                       <IconMessage size={15} color="#ffffff" />
-                      <span>Chat with Worker</span>
+                      <span>Chat</span>
                     </button>
+
+                    {(job.status === 'accepted' || job.status === 'completed') && job.paymentStatus !== 'paid' && (
+                      <button
+                        className="btn-primary"
+                        style={styles.payActionBtn}
+                        onClick={() => setActivePaymentJob(job)}
+                      >
+                        <IconCreditCard size={15} color="#09090b" />
+                        <span>Pay ₹{job.amount || 500}</span>
+                      </button>
+                    )}
+
+                    {job.paymentStatus === 'paid' && (
+                      <button
+                        className="btn-secondary"
+                        style={styles.receiptActionBtn}
+                        onClick={() => setActivePaymentJob(job)}
+                      >
+                        <IconReceipt size={14} color="#ffffff" />
+                        <span>Receipt</span>
+                      </button>
+                    )}
                   </div>
 
                 </div>
@@ -316,6 +373,16 @@ export default function MyRequests() {
           onClose={() => setActiveDisputeJob(null)}
           job={activeDisputeJob}
         />
+
+        {activePaymentJob && (
+          <PaymentModal
+            job={activePaymentJob}
+            onClose={() => setActivePaymentJob(null)}
+            onPaymentSuccess={(updatedJob) => {
+              fetchRequests();
+            }}
+          />
+        )}
 
 
       </div>
@@ -609,6 +676,32 @@ const styles = {
     borderTopColor: '#000',
     borderRadius: '50%',
     animation: 'spin 0.8s linear infinite'
+  },
+  payActionBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '0 16px',
+    height: '36px',
+    fontSize: '13px',
+    fontWeight: '600',
+    borderRadius: '8px',
+    cursor: 'pointer'
+  },
+  receiptActionBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '0 14px',
+    height: '36px',
+    fontSize: '13px',
+    borderRadius: '8px',
+    background: 'rgba(255, 255, 255, 0.1)',
+    border: '1px solid rgba(255, 255, 255, 0.25)',
+    color: '#ffffff',
+    cursor: 'pointer'
   }
 };
 

@@ -37,8 +37,12 @@ router.get('/stats', async (req, res) => {
       Job.countDocuments({ status: 'accepted' }),
       Review.countDocuments(),
       Dispute.countDocuments({ status: { $in: ['open', 'under_review'] } }),
-      Dispute.countDocuments({ status: { $in: ['resolved', 'dismissed'] } })
+      Dispute.countDocuments({ status: { $in: ['resolved', 'dismissed'] } }),
+      Job.find({ paymentStatus: 'paid' }).select('amount')
     ]);
+
+    const totalVolume = paidJobs.reduce((sum, j) => sum + (Number(j.amount) || 0), 0);
+    const platformRevenue = Math.round(totalVolume * 0.05);
 
     res.json({
       totalUsers,
@@ -50,7 +54,9 @@ router.get('/stats', async (req, res) => {
       acceptedJobs,
       totalReviews,
       openDisputes,
-      resolvedDisputes
+      resolvedDisputes,
+      totalVolume,
+      platformRevenue
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

@@ -1,0 +1,26 @@
+\chapter{Limitations and Future Work}
+
+\section{Limitations of the Current Implementation}
+While the platform provides an end-to-end operational marketplace, several engineering constraints and domain boundaries exist in the current implementation:
+\begin{itemize}
+    \item \textbf{Client-Side Geolocation Accuracy:} Proximity-based discovery depends on browser-level HTML5 Geolocation API permissions and client hardware accuracy. If a user declines location permissions or accesses the site from a device without GPS capabilities, worker matching falls back to string-based municipality matching without distance sorting.
+    \item \textbf{Single Currency and Static Fee Structure:} Financial calculations currently assume a single default currency (Indian Rupee, INR) and apply a uniform five-percent platform fee. Dynamic fee structures based on trade category or transaction size are not yet supported.
+    \item \textbf{Manual Administrative Dispute Arbitration:} Although the dispute subsystem provides an auditable ticket lifecycle, resolutions depend entirely on manual evaluation by administrators. The platform does not yet incorporate automated evidence submission or algorithmic escrow arbitration.
+    \item \textbf{Heuristic Review Integrity:} The system enforces unique index constraints to prevent duplicate reviews on a single job, but it does not evaluate review text for linguistic authenticity or coordinated rating manipulation.
+\end{itemize}
+
+\section{Future Scope}
+To expand platform adoption and operational resilience, several high-impact directions are identified for subsequent development:
+\begin{itemize}
+    \item \textbf{Native Cross-Platform Mobile Applications:} Developing dedicated Android and iOS client applications using frameworks such as React Native or Flutter, integrating background push notifications via Firebase Cloud Messaging (FCM) to ensure workers receive instant job alerts even when the browser is closed.
+    \item \textbf{Machine Learning Review Fraud Detection:} Incorporating natural language processing (NLP) and anomaly detection models to analyze review text, submission timestamps, and user graph relationships to identify and flag fraudulent reviews or rating manipulation.
+    \item \textbf{Multilingual and Voice-Driven Interface:} Implementing multi-language localization (i18n) supporting regional languages (Hindi, Gujarati, Marathi, Tamil) and speech-to-text voice search capabilities to lower digital literacy barriers for tradespeople.
+    \item \textbf{Automated Milestone Escrow and Instant UPI Disbursement:} Integrating programmatic escrow arrangements where customer funds are held in reserve and automatically disbursed to the worker's bank account or UPI VPA upon mutual milestone confirmation.
+    \item \textbf{Predictive Demand Forecasting:} Utilizing time-series analytics on historic bookings to forecast trade demand spikes across specific neighborhoods, allowing workers to optimize their availability.
+\end{itemize}
+
+\chapter{Research Paper or Survey Paper and Plagiarism Report}
+\section{Paper}
+attache here..................................................
+\section{Plagiarism report of your paper}
+attache here...................................................

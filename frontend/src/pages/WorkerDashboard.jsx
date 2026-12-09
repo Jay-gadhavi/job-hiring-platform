@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import API from '../api/axios';
 import { useNavigate } from 'react-router-dom';
 import NotificationBell from '../components/NotificationBell';
-import { IconUser, IconClipboard, IconStatusDot, IconMessage, IconAlertTriangle } from '../components/Icons';
+import { IconUser, IconClipboard, IconStatusDot, IconMessage, IconAlertTriangle, IconCreditCard, IconDollarSign, IconCheckCircle, IconReceipt } from '../components/Icons';
 import { useSocket } from '../context/SocketContext';
 import ChatModal from '../components/ChatModal';
 import DisputeModal from '../components/DisputeModal';
+import PaymentModal from '../components/PaymentModal';
 
 
 export default function WorkerDashboard() {
@@ -17,6 +18,8 @@ export default function WorkerDashboard() {
   const [noProfile, setNoProfile] = useState(false);
   const [activeChatJob, setActiveChatJob] = useState(null);
   const [activeDisputeJob, setActiveDisputeJob] = useState(null);
+  const [activeReceiptJob, setActiveReceiptJob] = useState(null);
+  const [earningsData, setEarningsData] = useState(null);
   const navigate = useNavigate();
 
   const { socket } = useSocket();
@@ -24,6 +27,7 @@ export default function WorkerDashboard() {
   useEffect(() => {
     fetchJobs();
     fetchProfile();
+    fetchEarnings();
   }, []);
 
   useEffect(() => {
@@ -31,6 +35,7 @@ export default function WorkerDashboard() {
 
     const handleJobUpdated = () => {
       fetchJobs();
+      fetchEarnings();
     };
 
     socket.on('job_updated', handleJobUpdated);
@@ -39,6 +44,15 @@ export default function WorkerDashboard() {
       socket.off('job_updated', handleJobUpdated);
     };
   }, [socket]);
+
+  const fetchEarnings = async () => {
+    try {
+      const { data } = await API.get('/payments/worker-earnings');
+      setEarningsData(data);
+    } catch (err) {
+      console.error('Failed to load earnings', err);
+    }
+  };
 
 
   const fetchProfile = async () => {
@@ -188,6 +202,39 @@ export default function WorkerDashboard() {
               </button>
             </div>
 
+            {/* Financial & Earnings Overview */}
+            <div style={styles.earningsGrid} className="fade-in">
+              <div className="glass-card" style={styles.earningsCard}>
+                <div style={styles.earningsIconCircle}>
+                  <IconDollarSign size={20} color="#ffffff" />
+                </div>
+                <div>
+                  <span style={styles.earningsLabel}>Total Earned</span>
+                  <h3 style={styles.earningsValue}>₹{earningsData?.totalEarnings || 0}</h3>
+                </div>
+              </div>
+
+              <div className="glass-card" style={styles.earningsCard}>
+                <div style={styles.earningsIconCircle}>
+                  <IconCreditCard size={20} color="#ffffff" />
+                </div>
+                <div>
+                  <span style={styles.earningsLabel}>Pending Payouts</span>
+                  <h3 style={styles.earningsValue}>₹{earningsData?.pendingEarnings || 0}</h3>
+                </div>
+              </div>
+
+              <div className="glass-card" style={styles.earningsCard}>
+                <div style={styles.earningsIconCircle}>
+                  <IconCheckCircle size={20} color="#ffffff" />
+                </div>
+                <div>
+                  <span style={styles.earningsLabel}>Paid Orders</span>
+                  <h3 style={styles.earningsValue}>{earningsData?.paidCount || 0} Settled</h3>
+                </div>
+              </div>
+            </div>
+
             {loading ? (
               <div style={styles.loadingWrapper}>
                 <div style={styles.spinner}></div>
@@ -215,18 +262,32 @@ export default function WorkerDashboard() {
                         <h3 style={styles.customerName}>{job.customer?.name}</h3>
                         <p style={styles.customerEmail}>{job.customer?.email}</p>
                       </div>
-                      <span style={{
-                        ...styles.statusBadge,
-                        ...getStatusBadgeStyle(job.status)
-                      }}>
-                        {job.status.toUpperCase()}
-                      </span>
+                      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <span style={{
+                          ...styles.statusBadge,
+                          ...getStatusBadgeStyle(job.status)
+                        }}>
+                          {job.status.toUpperCase()}
+                        </span>
+                        <span style={{
+                          ...styles.statusBadge,
+                          background: job.paymentStatus === 'paid' ? 'rgba(255, 255, 255, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                          color: job.paymentStatus === 'paid' ? '#ffffff' : '#a1a1aa',
+                          border: job.paymentStatus === 'paid' ? '1px solid rgba(255, 255, 255, 0.35)' : '1px solid rgba(255, 255, 255, 0.12)'
+                        }}>
+                          {job.paymentStatus === 'paid' ? 'PAID' : 'UNPAID'}
+                        </span>
+                      </div>
                     </div>
 
                     <div style={styles.cardBody}>
                       <p style={styles.detailRow}>
                         <strong style={{ color: 'var(--text-secondary)' }}>Skill Needed:</strong>{' '}
                         <span style={styles.skillTag}>{job.skill}</span>
+                      </p>
+                      <p style={styles.detailRow}>
+                        <strong style={{ color: 'var(--text-secondary)' }}>Service Rate:</strong>{' '}
+                        <span style={{ color: '#ffffff', fontWeight: '600' }}>₹{job.amount || 500}</span>
                       </p>
                       <p style={styles.detailRow}>
                         <strong style={{ color: 'var(--text-secondary)' }}>Description:</strong>{' '}
@@ -253,6 +314,17 @@ export default function WorkerDashboard() {
                         <IconAlertTriangle size={14} color="#a1a1aa" />
                         <span>Dispute</span>
                       </button>
+
+                      {job.paymentStatus === 'paid' && (
+                        <button
+                          className="btn-secondary"
+                          style={styles.receiptBtn}
+                          onClick={() => setActiveReceiptJob(job)}
+                        >
+                          <IconReceipt size={14} color="#ffffff" />
+                          <span>Receipt</span>
+                        </button>
+                      )}
 
 
                       {job.status === 'pending' && (
@@ -308,6 +380,13 @@ export default function WorkerDashboard() {
           onClose={() => setActiveDisputeJob(null)}
           job={activeDisputeJob}
         />
+
+        {activeReceiptJob && (
+          <PaymentModal
+            job={activeReceiptJob}
+            onClose={() => setActiveReceiptJob(null)}
+          />
+        )}
 
 
       </div>
@@ -565,5 +644,56 @@ const styles = {
     border: '1px solid rgba(255,255,255,0.15)',
     whiteSpace: 'nowrap',
     transition: 'all var(--transition-fast)'
+  },
+  receiptBtn: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    padding: '0 14px',
+    height: '38px',
+    fontSize: '13px',
+    borderRadius: '8px',
+    background: 'rgba(255, 255, 255, 0.1)',
+    border: '1px solid rgba(255, 255, 255, 0.25)',
+    color: '#ffffff',
+    cursor: 'pointer'
+  },
+  earningsGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gap: '16px',
+    marginBottom: '32px'
+  },
+  earningsCard: {
+    padding: '20px',
+    borderRadius: '14px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '16px',
+    border: '1px solid rgba(255, 255, 255, 0.1)'
+  },
+  earningsIconCircle: {
+    width: '44px',
+    height: '44px',
+    borderRadius: '12px',
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    border: '1px solid rgba(255, 255, 255, 0.15)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
+  earningsLabel: {
+    fontSize: '12px',
+    color: 'var(--text-secondary)',
+    fontWeight: '500',
+    display: 'block',
+    marginBottom: '2px'
+  },
+  earningsValue: {
+    fontSize: '20px',
+    fontWeight: '700',
+    color: '#ffffff',
+    margin: 0
   }
 };
