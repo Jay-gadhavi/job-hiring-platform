@@ -6,15 +6,13 @@ SkillHire is a modern web application built on the MERN stack (MongoDB, Express,
 
 ## 📸 Application Screenshots
 
-*Here are some suggested views to capture. Save your screenshots as `.png` files in a folder named `Screenshots/` at the root of the project to have them render automatically on GitHub:*
-
 | Main Search Dashboard (Customer View) | Worker Request Dashboard (Worker View) |
 | :---: | :---: |
-| ![Home Page](./Screenshots/Home.png) | ![Worker Dashboard](./Screenshots/Dashboard.png) |
+| ![Home Page](./report_source/screenshots/home.png) | ![Worker Dashboard](./report_source/screenshots/dashboard.png) |
 
-| Create/Update Profile Settings | Customer Job Requests Tracking |
+| Customer Job Requests Tracking | Payment Modal |
 | :---: | :---: |
-| ![Worker Profile](./Screenshots/Profile.png) | ![Customer Requests](./Screenshots/Requests.png) |
+| ![Customer Requests](./report_source/screenshots/myrequests.png) | ![Payment Modal](./report_source/screenshots/payment.png) |
 
 
 ---
@@ -33,6 +31,12 @@ SkillHire is a modern web application built on the MERN stack (MongoDB, Express,
 * **Availability Toggle:** Set profile status to Online (Available) or Offline (Busy) to appear or disappear from customer search directories.
 * **Manage Inbound Bookings:** Accept or reject pending incoming bookings, and mark running jobs as completed once done.
 * **Dashboard Analytics:** Track client emails, requested skills, and jobs directly.
+
+### 🛡️ For Admins
+* **Admin Panel:** Moderation suite to inspect global platform stats, manage users/workers, and handle disputes.
+
+### 💳 Payments
+* **Payment Integration:** Integrated payment modal and backend payment routes for handling job payments.
 
 ---
 
@@ -90,17 +94,19 @@ npm start
 │   ├── config/             # Database connection setup
 │   ├── middleware/         # Authentication check middleware
 │   ├── models/             # Mongoose Schemas (User, Worker, Job, Review, Notification)
-│   ├── routes/             # Express API Endpoints
+│   ├── routes/             # Express API Endpoints (auth, workers, jobs, payments, admin, etc.)
 │   ├── .env                # Local configuration (Ignored in Git)
+│   ├── seedAdmin.js        # Admin account seeding script
 │   └── server.js           # Server startup script
 ├── frontend/
 │   ├── public/             # Static page assets
 │   └── src/
 │       ├── api/            # Axios API config
-│       ├── components/     # Reusable components (e.g., NotificationBell)
-│       ├── pages/          # Page layouts (Home, Dashboard, Profile, Auth)
+│       ├── components/     # Reusable components (e.g., NotificationBell, PaymentModal)
+│       ├── pages/          # Page layouts (Home, Dashboard, Profile, Auth, MyRequests)
 │       ├── App.js          # Route routing tree
 │       └── index.css       # Core styling & glassmorphism theme variables
+├── report_source/          # LaTeX project report & screenshots
 └── README.md               # Documentation guide
 ```
 
@@ -108,8 +114,8 @@ npm start
 
 ## 🗺️ Project Roadmap (Future Upgrades)
 
-- [ ] **Admin Panel:** A moderation suite to handle user disputes and inspect global stats.
-- [ ] **Payment Integration:** Secure Stripe or Razorpay escrow flows after task completions.
+- [x] **Admin Panel:** A moderation suite to handle user disputes and inspect global stats.
+- [x] **Payment Integration:** Secure payment flows after task completions.
 - [ ] **Real-Time WebSockets:** Convert active short-polling loops into real-time WebSockets (`socket.io`).
 - [ ] **Geospatial Searches:** MongoDB `$nearSphere` queries to filter workers by local radius distances rather than exact text city matching.
 - [ ] **Mobile Client:** Build a React Native version for mobile devices.
