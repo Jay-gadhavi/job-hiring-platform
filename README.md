@@ -1,6 +1,6 @@
 # SkillHire — Skilled Worker Hiring Platform
 
-SkillHire is a modern web application built on the MERN stack (MongoDB, Express, React, Node.js) that connects local skilled workers (electricians, plumbers, carpenters, etc.) with customers looking for home services and repairs. The application features a stunning, premium dark-themed **Glassmorphism/Acrylic** design system with a fully responsive layout.
+SkillHire is a full-stack web application built on the MERN stack (MongoDB, Express, React, Node.js) that connects local skilled workers (electricians, plumbers, carpenters, etc.) with customers in Tier-3 cities and towns. It features a high-clarity **Light & Dark Mode** design system, an interactive **Three.js 3D Nearby Workers Map**, **GSAP** motion choreography, and real-time **Socket.io** updates.
 
 ---
 
@@ -20,17 +20,18 @@ SkillHire is a modern web application built on the MERN stack (MongoDB, Express,
 ## ✨ Features
 
 ### 🔍 For Customers
-* **Find Services Easily:** Filter and search for available local workers by skill (e.g. "plumber", "electrician") and city (e.g. "Mumbai", "Delhi").
-* **Book Services:** Send request notifications to workers with a single click.
-* **Track Booking Status:** Monitor your request lifecycle (Pending ➔ Accepted/Rejected ➔ Completed).
-* **Feedback & Reviews:** Rate completed jobs (1-5 stars) and write comments. Ratings automatically update the worker's average profile stats.
-* **Notification System:** Receive real-time-like polling notification updates whenever a worker accepts, rejects, or completes a job.
+* **Find Services Easily:** Search by skill or city, filter with one-tap trade pills, or use **GPS Radius Search** (`5km`–`50km`) powered by MongoDB `$geoNear`.
+* **Interactive 3D Nearby Workers Map:** Powered by **Three.js**, plotting real workers around your location with clickable name/rate labels and direct **Call** or **Book** actions.
+* **Booking Modal & Cancellation:** Describe the issue and service address in a dedicated booking modal, and cancel pending requests if needed.
+* **4-Digit Completion Verification:** Receive a unique 4-digit completion code when a job is accepted; share it with the worker only after the work is finished.
+* **Real-Time Chat & Notifications:** Message your worker once a job is accepted (with read-only chat history after completion) and get instant **Socket.io** updates.
+* **Feedback & Reviews:** Rate completed jobs (1–5 stars) and write comments that update the worker's average rating.
 
 ### 🛠️ For Workers
-* **Profile Customization:** Build a professional card profile specifying skills, city location, contact details, experience level, and a personal bio.
-* **Availability Toggle:** Set profile status to Online (Available) or Offline (Busy) to appear or disappear from customer search directories.
-* **Manage Inbound Bookings:** Accept or reject pending incoming bookings, and mark running jobs as completed once done.
-* **Dashboard Analytics:** Track client emails, requested skills, and jobs directly.
+* **Profile & GPS Setup:** Configure skills, city, hourly rate, experience, phone, bio, and GPS coordinates with live validation.
+* **Live Availability Toggle:** Switch between **Available** and **Busy** with real-time Socket.io updates across customer directories.
+* **Job Details & Status Tabs:** Filter bookings (`All`, `Pending`, `Accepted`, `Completed`, `Rejected`), inspect full customer descriptions and Google Maps links, and verify completion with the customer's 4-digit code.
+* **Earnings Overview:** Track total earned, pending payouts, and settled orders.
 
 ### 🛡️ For Admins
 * **Admin Panel:** Moderation suite to inspect global platform stats, manage users/workers, and handle disputes.
@@ -42,9 +43,9 @@ SkillHire is a modern web application built on the MERN stack (MongoDB, Express,
 
 ## 💻 Tech Stack
 
-* **Frontend:** React.js (v19), React Router DOM (v7), Vanilla CSS (Custom Glassmorphism themes, dynamic animations, variables, responsive design), Axios (API client)
-* **Backend:** Node.js, Express.js (v5), Mongoose / MongoDB Atlas
-* **Authentication:** JSON Web Tokens (JWT) for secure session headers, `bcryptjs` for secure password hashing
+* **Frontend:** React.js (v19), React Router DOM (v7), Three.js (3D local coverage map), GSAP (animations), Socket.io Client, Axios, CSS Variables (Light & Dark themes)
+* **Backend:** Node.js, Express.js (v5), Mongoose / MongoDB Atlas (`2dsphere` & compound indexes), Socket.io, Rate Limiting & CORS allowlist
+* **Authentication:** JSON Web Tokens (JWT) with `401` session handling, `bcryptjs` for password hashing
 
 ---
 
@@ -102,10 +103,11 @@ npm start
 │   ├── public/             # Static page assets
 │   └── src/
 │       ├── api/            # Axios API config
-│       ├── components/     # Reusable components (e.g., NotificationBell, PaymentModal)
-│       ├── pages/          # Page layouts (Home, Dashboard, Profile, Auth, MyRequests)
+│       ├── components/     # Reusable components (LocalRadarCanvas, BookingModal, ChatModal, PaymentModal, NotificationBell, ThemeToggle)
+│       ├── context/        # React Contexts (SocketContext, ThemeContext)
+│       ├── pages/          # Page layouts (Home, WorkerDashboard, WorkerProfile, MyRequests, AdminDashboard, Login, Register)
 │       ├── App.js          # Route routing tree
-│       └── index.css       # Core styling & glassmorphism theme variables
+│       └── index.css       # Core styling & Light/Dark theme variables
 ├── report_source/          # LaTeX project report & screenshots
 └── README.md               # Documentation guide
 ```
@@ -115,7 +117,7 @@ npm start
 ## 🗺️ Project Roadmap (Future Upgrades)
 
 - [x] **Admin Panel:** A moderation suite to handle user disputes and inspect global stats.
-- [x] **Payment Integration:** Secure payment flows after task completions.
-- [ ] **Real-Time WebSockets:** Convert active short-polling loops into real-time WebSockets (`socket.io`).
-- [ ] **Geospatial Searches:** MongoDB `$nearSphere` queries to filter workers by local radius distances rather than exact text city matching.
+- [x] **Payment Integration:** Sandbox payment flows with Stripe/Razorpay verification hooks and digital receipts.
+- [x] **Real-Time WebSockets:** Live notifications, chat, job status, and worker availability via `socket.io`.
+- [x] **Geospatial Searches:** MongoDB `$geoNear` queries to filter workers by GPS radius distances.
 - [ ] **Mobile Client:** Build a React Native version for mobile devices.
