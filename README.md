@@ -1,18 +1,22 @@
 # SkillHire — Skilled Worker Hiring Platform
 
-SkillHire is a full-stack web application built on the MERN stack (MongoDB, Express, React, Node.js) that connects local skilled workers (electricians, plumbers, carpenters, etc.) with customers in Tier-3 cities and towns. It features a high-clarity **Light & Dark Mode** design system, an interactive **Three.js 3D Nearby Workers Map**, **GSAP** motion choreography, and real-time **Socket.io** updates.
+SkillHire is a full-stack web application built on the MERN stack (MongoDB, Express, React, Node.js) that connects local skilled workers (electricians, plumbers, carpenters, etc.) with customers in Tier-3 cities and towns. It features a high-contrast **Workwear Navy & Warm Stone** design system (Light & Dark Mode), an interactive **Three.js 3D Nearby Workers Map**, **Manual Town & GPS Radius Search**, **GSAP** motion choreography, and real-time **Socket.io** updates.
 
 ---
 
 ## 📸 Application Screenshots
 
-| Main Search Dashboard (Customer View) | Worker Request Dashboard (Worker View) |
+| Login & Rotating Preview | Main Search Dashboard (Customer View) |
 | :---: | :---: |
-| ![Home Page](./report_source/screenshots/home.png) | ![Worker Dashboard](./report_source/screenshots/dashboard.png) |
+| ![Login Page](./screenshots/login.png) | ![Home Page](./screenshots/home.png) |
 
-| Customer Job Requests Tracking | Payment Modal |
+| Worker Request Dashboard (Worker View) | Customer Job Requests Tracking |
 | :---: | :---: |
-| ![Customer Requests](./report_source/screenshots/myrequests.png) | ![Payment Modal](./report_source/screenshots/payment.png) |
+| ![Worker Dashboard](./screenshots/dashboard.png) | ![Customer Requests](./screenshots/myrequests.png) |
+
+| Payment Modal | Worker Profile & Location Setup |
+| :---: | :---: |
+| ![Payment Modal](./screenshots/payment.png) | ![Worker Profile](./screenshots/profile.png) |
 
 
 ---
@@ -20,15 +24,15 @@ SkillHire is a full-stack web application built on the MERN stack (MongoDB, Expr
 ## ✨ Features
 
 ### 🔍 For Customers
-* **Find Services Easily:** Search by skill or city, filter with one-tap trade pills, or use **GPS Radius Search** (`5km`–`50km`) powered by MongoDB `$geoNear`.
-* **Interactive 3D Nearby Workers Map:** Powered by **Three.js**, plotting real workers around your location with clickable name/rate labels and direct **Call** or **Book** actions.
+* **Find Services Easily:** Search by skill or city, filter with one-tap trade pills, or use **GPS & Manual Town Radius Search** (`5km`–`50km`) powered by OpenStreetMap Nominatim geocoding and MongoDB `$geoNear` (with automatic city fallback when GPS is off).
+* **Interactive 3D Nearby Workers Map:** Powered by **Three.js**, plotting workers around your location with dynamically scaled distance rings, clickable name/rate/distance labels, and direct **Call** or **Book** actions.
 * **Booking Modal & Cancellation:** Describe the issue and service address in a dedicated booking modal, and cancel pending requests if needed.
 * **4-Digit Completion Verification:** Receive a unique 4-digit completion code when a job is accepted; share it with the worker only after the work is finished.
 * **Real-Time Chat & Notifications:** Message your worker once a job is accepted (with read-only chat history after completion) and get instant **Socket.io** updates.
 * **Feedback & Reviews:** Rate completed jobs (1–5 stars) and write comments that update the worker's average rating.
 
 ### 🛠️ For Workers
-* **Profile & GPS Setup:** Configure skills, city, hourly rate, experience, phone, bio, and GPS coordinates with live validation.
+* **Profile & Auto-Location Setup:** Configure skills, city, hourly rate, experience, phone, bio, and GPS coordinates—or automatically geocode your town/city on save without turning on GPS.
 * **Live Availability Toggle:** Switch between **Available** and **Busy** with real-time Socket.io updates across customer directories.
 * **Job Details & Status Tabs:** Filter bookings (`All`, `Pending`, `Accepted`, `Completed`, `Rejected`), inspect full customer descriptions and Google Maps links, and verify completion with the customer's 4-digit code.
 * **Earnings Overview:** Track total earned, pending payouts, and settled orders.
@@ -103,12 +107,12 @@ npm start
 │   ├── public/             # Static page assets
 │   └── src/
 │       ├── api/            # Axios API config
-│       ├── components/     # Reusable components (LocalRadarCanvas, BookingModal, ChatModal, PaymentModal, NotificationBell, ThemeToggle)
+│       ├── components/     # Reusable components (AuthBrandPanel, LocalRadarCanvas, BookingModal, ChatModal, PaymentModal, NotificationBell, ThemeToggle)
 │       ├── context/        # React Contexts (SocketContext, ThemeContext)
 │       ├── pages/          # Page layouts (Home, WorkerDashboard, WorkerProfile, MyRequests, AdminDashboard, Login, Register)
 │       ├── App.js          # Route routing tree
 │       └── index.css       # Core styling & Light/Dark theme variables
-├── report_source/          # LaTeX project report & screenshots
+├── screenshots/            # Application screenshots
 └── README.md               # Documentation guide
 ```
 
