@@ -8,15 +8,15 @@ SkillHire is a full-stack web application built on the MERN stack (MongoDB, Expr
 
 | Login & Rotating Preview | Main Search Dashboard (Customer View) |
 | :---: | :---: |
-| ![Login Page](./screenshots/login.png) | ![Home Page](./screenshots/home.png) |
+| ![Login Page](./Screenshots/login.png) | ![Home Page](./Screenshots/Home.png) |
 
 | Worker Request Dashboard (Worker View) | Customer Job Requests Tracking |
 | :---: | :---: |
-| ![Worker Dashboard](./screenshots/dashboard.png) | ![Customer Requests](./screenshots/myrequests.png) |
+| ![Worker Dashboard](./Screenshots/Dashboard.png) | ![Customer Requests](./Screenshots/myrequests.png) |
 
 | Payment Modal | Worker Profile & Location Setup |
 | :---: | :---: |
-| ![Payment Modal](./screenshots/payment.png) | ![Worker Profile](./screenshots/profile.png) |
+| ![Payment Modal](./Screenshots/payment.png) | ![Worker Profile](./Screenshots/Profile.png) |
 
 
 ---
@@ -112,7 +112,7 @@ npm start
 │       ├── pages/          # Page layouts (Home, WorkerDashboard, WorkerProfile, MyRequests, AdminDashboard, Login, Register)
 │       ├── App.js          # Route routing tree
 │       └── index.css       # Core styling & Light/Dark theme variables
-├── screenshots/            # Application screenshots
+├── Screenshots/            # Application screenshots
 └── README.md               # Documentation guide
 ```
 
