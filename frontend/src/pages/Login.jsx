@@ -2,12 +2,13 @@ import { useState, useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import API from '../api/axios';
 import { useNavigate, Link } from 'react-router-dom';
-import BlueprintCanvas from '../components/BlueprintCanvas';
+import AuthBrandPanel from '../components/AuthBrandPanel';
 import ThemeToggle from '../components/ThemeToggle';
-import { IconAlertTriangle } from '../components/Icons';
+import { IconAlertTriangle, IconEye, IconEyeOff } from '../components/Icons';
 
 export default function Login() {
   const [form, setForm] = useState({ email: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -49,44 +50,7 @@ export default function Login() {
 
   return (
     <div ref={pageRef} className="auth-split-layout">
-      {/* Left Brand / WebGL Panel */}
-      <div style={styles.brandPanel}>
-        <BlueprintCanvas />
-        <div style={styles.brandInner}>
-          <div style={styles.logoGroup}>
-            <div style={styles.logoBadge}>SH</div>
-            <span style={styles.logoText}>SKILLHIRE</span>
-          </div>
-
-          <div style={{ marginTop: 'auto', marginBottom: 'auto', padding: '40px 0' }}>
-            <div className="auth-anim" style={styles.eyebrow}>
-              <span style={styles.eyebrowDot} />
-              <span style={{ fontSize: '13px', fontWeight: 600 }}>Verified Local Workers</span>
-            </div>
-            <h1 className="auth-anim" style={styles.heroTitle}>
-              Direct Dispatch for <span style={{ color: 'var(--accent)' }}>Skilled Trades.</span>
-            </h1>
-            <p className="auth-anim" style={styles.heroDesc}>
-              Sign in to manage bookings, live availability, real-time job chat, and verified payouts.
-            </p>
-          </div>
-
-          <div className="auth-anim" style={styles.specStrip}>
-            <div style={styles.specItem}>
-              <span className="mono-label" style={{ color: '#6b7280' }}>DISPATCH</span>
-              <span style={{ fontSize: '13px', fontWeight: 600 }}>GPS Radius</span>
-            </div>
-            <div style={styles.specItem}>
-              <span className="mono-label" style={{ color: '#6b7280' }}>MESSAGING</span>
-              <span style={{ fontSize: '13px', fontWeight: 600 }}>Real-Time Socket</span>
-            </div>
-            <div style={styles.specItem}>
-              <span className="mono-label" style={{ color: '#6b7280' }}>SETTLEMENT</span>
-              <span style={{ fontSize: '13px', fontWeight: 600 }}>Direct Payouts</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <AuthBrandPanel variant="login" />
 
       {/* Right Form Panel */}
       <div style={styles.formPanel}>
@@ -94,24 +58,24 @@ export default function Login() {
           <ThemeToggle />
         </div>
         <div className="auth-anim" style={styles.formBox}>
-          <span style={{ color: 'var(--accent)', fontSize: '13px', fontWeight: 700 }}>SIGN IN</span>
+          <span style={{ color: 'var(--accent)', fontSize: '13px', fontWeight: 700 }}>Sign In</span>
           <h2 style={styles.title}>Welcome back</h2>
           <p style={styles.subtitle}>Enter your email and password to continue</p>
 
           {error && (
             <div style={styles.errorAlert}>
-              <IconAlertTriangle size={16} color="#ff5500" />
+              <IconAlertTriangle size={16} color="var(--accent)" />
               <span style={{ flex: 1 }}>{error}</span>
             </div>
           )}
 
           <form onSubmit={handleSubmit} style={styles.form}>
             <div style={styles.inputGroup}>
-              <label className="mono-label" style={styles.label}>EMAIL ADDRESS</label>
+              <label style={styles.label}>Email Address</label>
               <input
                 type="email"
                 className="modern-input"
-                placeholder="name@company.com"
+                placeholder="yourname@gmail.com"
                 value={form.email}
                 onChange={e => setForm({ ...form, email: e.target.value })}
                 required
@@ -119,15 +83,26 @@ export default function Login() {
             </div>
 
             <div style={styles.inputGroup}>
-              <label className="mono-label" style={styles.label}>PASSWORD</label>
-              <input
-                type="password"
-                className="modern-input"
-                placeholder="••••••••"
-                value={form.password}
-                onChange={e => setForm({ ...form, password: e.target.value })}
-                required
-              />
+              <label style={styles.label}>Password</label>
+              <div className="password-input-wrap">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className="modern-input"
+                  placeholder="Enter your password"
+                  value={form.password}
+                  onChange={e => setForm({ ...form, password: e.target.value })}
+                  required
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  onClick={() => setShowPassword(prev => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  title={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+                </button>
+              </div>
             </div>
 
             <button
@@ -136,7 +111,7 @@ export default function Login() {
               style={styles.button}
               disabled={loading}
             >
-              {loading ? <span style={styles.spinner} /> : 'Sign In →'}
+              {loading ? <span style={styles.spinner} /> : 'Sign In'}
             </button>
           </form>
 
@@ -150,86 +125,6 @@ export default function Login() {
 }
 
 const styles = {
-  brandPanel: {
-    position: 'relative',
-    overflow: 'hidden',
-    background: 'var(--bg-primary)',
-    borderRight: '1px solid var(--border-structural)',
-    padding: '36px 40px',
-    display: 'flex',
-    flexDirection: 'column',
-  },
-  brandInner: {
-    position: 'relative',
-    zIndex: 1,
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100%',
-  },
-  logoGroup: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-  },
-  logoBadge: {
-    width: '34px',
-    height: '34px',
-    borderRadius: '4px',
-    background: 'var(--accent)',
-    color: '#ffffff',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    fontSize: '15px',
-    fontWeight: '700',
-    fontFamily: 'var(--font-heading)',
-  },
-  logoText: {
-    fontFamily: 'var(--font-heading)',
-    fontSize: '18px',
-    fontWeight: '700',
-    letterSpacing: '0.04em',
-  },
-  eyebrow: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '5px 10px',
-    background: 'var(--bg-secondary)',
-    border: '1px solid var(--border-structural)',
-    borderRadius: '3px',
-    color: 'var(--text-primary)',
-    marginBottom: '18px',
-  },
-  eyebrowDot: {
-    width: '6px',
-    height: '6px',
-    borderRadius: '50%',
-    background: 'var(--accent)',
-  },
-  heroTitle: {
-    fontSize: 'clamp(30px, 3.6vw, 44px)',
-    lineHeight: 1.08,
-    marginBottom: '14px',
-  },
-  heroDesc: {
-    fontSize: '15px',
-    lineHeight: 1.6,
-    color: 'var(--text-secondary)',
-    maxWidth: '440px',
-  },
-  specStrip: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: '12px',
-    paddingTop: '20px',
-    borderTop: '1px solid var(--border-structural)',
-  },
-  specItem: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '4px',
-  },
   formPanel: {
     position: 'relative',
     background: 'var(--bg-secondary)',
@@ -275,7 +170,9 @@ const styles = {
     gap: '6px',
   },
   label: {
-    color: '#9ca3af',
+    fontSize: '13px',
+    fontWeight: '600',
+    color: 'var(--text-secondary)',
   },
   button: {
     width: '100%',

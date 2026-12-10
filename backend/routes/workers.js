@@ -69,9 +69,8 @@ router.get('/', async (req, res) => {
     if (!isNaN(parsedLat) && !isNaN(parsedLng)) {
       const matchQuery = { available: true };
       if (skill) matchQuery.skills = { $regex: skill, $options: 'i' };
-      if (city) matchQuery.city = { $regex: city, $options: 'i' };
 
-      const workers = await Worker.aggregate([
+      const geoWorkers = await Worker.aggregate([
         {
           $geoNear: {
             near: {
@@ -109,7 +108,32 @@ router.get('/', async (req, res) => {
         { $limit: limitNum }
       ]);
 
-      return res.json(workers);
+      // Also include workers in the searched city who haven't set GPS coordinates yet
+      if (city && String(city).trim()) {
+        const seenIds = new Set(geoWorkers.map(w => String(w._id)));
+        const fallbackQuery = {
+          available: true,
+          city: { $regex: String(city).trim(), $options: 'i' },
+          $or: [
+            { 'location.coordinates': [0, 0] },
+            { 'location.coordinates': { $exists: false } }
+          ]
+        };
+        if (skill) fallbackQuery.skills = { $regex: skill, $options: 'i' };
+
+        const cityOnlyWorkers = await Worker.find(fallbackQuery)
+          .populate('user', 'name email')
+          .sort({ averageRating: -1, numReviews: -1, createdAt: -1 })
+          .limit(limitNum);
+
+        for (const w of cityOnlyWorkers) {
+          if (!seenIds.has(String(w._id))) {
+            geoWorkers.push(w);
+          }
+        }
+      }
+
+      return res.json(geoWorkers);
     }
 
     let query = { available: true };

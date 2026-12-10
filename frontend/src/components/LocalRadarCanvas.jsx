@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 
-const RING_RADII_KM = [5, 10, 25, 50];
+const RING_FRACTIONS = [0.25, 0.5, 0.75, 1];
 
 /**
  * Interactive 3D Local Coverage Map powered by Three.js.
@@ -33,6 +33,7 @@ export default function LocalRadarCanvas({
 
   const visibleWorkers = workers.slice(0, 14);
   const selectedWorker = workers.find((w) => w._id === selectedWorkerId) || null;
+  const ringRadiiKm = RING_FRACTIONS.map((f) => Number((radius * f).toFixed(1)));
 
   useEffect(() => {
     const container = containerRef.current;
@@ -64,7 +65,7 @@ export default function LocalRadarCanvas({
     const baseGeo = track(new THREE.CircleGeometry(2.75, 64));
     const baseMat = track(
       new THREE.MeshBasicMaterial({
-        color: 0x2563eb,
+        color: 0x1e3a5f,
         transparent: true,
         opacity: 0.04,
         side: THREE.DoubleSide,
@@ -75,17 +76,17 @@ export default function LocalRadarCanvas({
     baseDisc.position.y = -0.02;
     rootGroup.add(baseDisc);
 
-    // 2. Concentric distance rings (5km, 10km, 25km, 50km)
+    // 2. Concentric distance rings scaled to selected max radius
     const ringAnchors = [];
-    RING_RADII_KM.forEach((rVal, idx) => {
+    ringRadiiKm.forEach((rVal, idx) => {
       const rWorld = 0.65 + idx * 0.58;
-      const isSelectedRing = useGps && radius === rVal;
+      const isSelectedRing = useGps && idx === ringRadiiKm.length - 1;
       const ringGeo = track(
         new THREE.RingGeometry(rWorld - 0.014, rWorld + (isSelectedRing ? 0.032 : 0.014), 64)
       );
       const ringMat = track(
         new THREE.MeshBasicMaterial({
-          color: isSelectedRing ? 0x2563eb : 0x94a3b8,
+          color: isSelectedRing ? 0x1e3a5f : 0x94a3b8,
           transparent: true,
           opacity: isSelectedRing ? 0.85 : 0.3,
           side: THREE.DoubleSide,
@@ -122,7 +123,7 @@ export default function LocalRadarCanvas({
 
     // 4. Center "You" pin (Cobalt Blue)
     const youGeo = track(new THREE.CylinderGeometry(0.11, 0.11, 0.28, 24));
-    const youMat = track(new THREE.MeshBasicMaterial({ color: 0x2563eb }));
+    const youMat = track(new THREE.MeshBasicMaterial({ color: 0x1e3a5f }));
     const youPin = new THREE.Mesh(youGeo, youMat);
     youPin.position.y = 0.14;
     rootGroup.add(youPin);
@@ -154,7 +155,7 @@ export default function LocalRadarCanvas({
       let distWorld = 1.2 + (i % 3) * 0.48;
       if (typeof w.distanceKm === 'number' && radius > 0) {
         const ratio = Math.min(w.distanceKm / radius, 1);
-        distWorld = 0.58 + ratio * 1.85;
+        distWorld = 0.25 + ratio * 2.14;
       }
 
       const x = Math.cos(angle) * distWorld;
@@ -174,7 +175,7 @@ export default function LocalRadarCanvas({
         const haloGeo = track(new THREE.RingGeometry(0.18, 0.25, 32));
         const haloMat = track(
           new THREE.MeshBasicMaterial({
-            color: 0x2563eb,
+            color: 0x1e3a5f,
             side: THREE.DoubleSide,
             transparent: true,
             opacity: 0.9,
@@ -258,7 +259,7 @@ export default function LocalRadarCanvas({
       lastTime = now;
 
       if (!isPausedRef.current) {
-        accumulatedSpin += dt * 0.1;
+        accumulatedSpin += dt * 0.06;
       }
 
       tiltCurrent.x += (tiltTarget.x - tiltCurrent.x) * 0.06;
@@ -366,7 +367,7 @@ export default function LocalRadarCanvas({
         </span>
         <div style={{ display: 'flex', gap: '10px', fontSize: '12px', color: 'var(--text-secondary)' }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-            <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#2563eb' }} /> You
+            <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--accent)' }} /> You
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#15803d' }} /> Available
@@ -377,8 +378,8 @@ export default function LocalRadarCanvas({
         </div>
       </div>
 
-      {/* Projected Ring Distance Labels */}
-      {RING_RADII_KM.map((km) => (
+      {/* Projected Ring Distance Labels (only shown when a location radius is active) */}
+      {useGps && ringRadiiKm.map((km, idx) => (
         <span
           key={km}
           ref={(el) => {
@@ -391,7 +392,7 @@ export default function LocalRadarCanvas({
             pointerEvents: 'none',
             fontSize: '10px',
             fontWeight: 600,
-            color: useGps && radius === km ? 'var(--accent)' : 'var(--text-muted)',
+            color: idx === ringRadiiKm.length - 1 ? 'var(--accent)' : 'var(--text-muted)',
             background: 'var(--bg-secondary)',
             padding: '1px 4px',
             borderRadius: '4px',
@@ -439,6 +440,7 @@ export default function LocalRadarCanvas({
             }}
           >
             {(w.user?.name?.trim()?.split(' ')[0] || 'Worker')} · ₹{w.hourlyRate || 350}
+            {typeof w.distanceKm === 'number' ? ` · ${w.distanceKm} km` : ''}
           </button>
         );
       })}

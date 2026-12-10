@@ -29,8 +29,12 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [useGps, setUseGps] = useState(false);
   const [gpsCoords, setGpsCoords] = useState(null);
+  const [manualCoords, setManualCoords] = useState(null);
   const [radius, setRadius] = useState(25);
   const [locatingUser, setLocatingUser] = useState(false);
+
+  const activeCoords = useGps ? gpsCoords : manualCoords;
+  const isRadiusActive = Boolean(activeCoords?.lat && activeCoords?.lng);
   const [viewMode, setViewMode] = useState('list');
   const [selectedWorkerId, setSelectedWorkerId] = useState(null);
   const [bookingWorker, setBookingWorker] = useState(null);
@@ -112,15 +116,25 @@ export default function Home() {
     return () => socket.off('worker_availability_changed', handleAvailabilityChanged);
   }, [socket]);
 
-  const fetchWorkers = async (isGps = useGps, coords = gpsCoords, rad = radius, skillOverride = null) => {
+  const fetchWorkers = async (
+    isRadius = isRadiusActive,
+    coords = activeCoords,
+    rad = radius,
+    skillOverride = null,
+    cityOverride = null
+  ) => {
     setLoading(true);
     const activeSkill = skillOverride !== null ? skillOverride : skill;
+    const activeCity = cityOverride !== null ? cityOverride : city;
     try {
       let url = `/workers?skill=${encodeURIComponent(activeSkill)}`;
-      if (isGps && coords?.lat && coords?.lng) {
+      if (isRadius && coords?.lat && coords?.lng) {
         url += `&lat=${coords.lat}&lng=${coords.lng}&radius=${rad}`;
-      } else if (city) {
-        url += `&city=${encodeURIComponent(city)}`;
+        if (!useGps && activeCity.trim() && activeCity.trim() !== 'Pinned area') {
+          url += `&city=${encodeURIComponent(activeCity.trim())}`;
+        }
+      } else if (activeCity.trim()) {
+        url += `&city=${encodeURIComponent(activeCity.trim())}`;
       }
       const { data } = await API.get(url);
       setWorkers(data);
@@ -131,10 +145,61 @@ export default function Home() {
     }
   };
 
+  const handleSearchSubmit = async () => {
+    if (useGps && gpsCoords) {
+      fetchWorkers(true, gpsCoords, radius);
+      return;
+    }
+
+    const query = city.trim();
+    if (!query) {
+      setManualCoords(null);
+      fetchWorkers(false, null, radius, null, '');
+      return;
+    }
+
+    if (manualCoords && manualCoords.label.toLowerCase() === query.toLowerCase()) {
+      fetchWorkers(true, manualCoords, radius);
+      return;
+    }
+
+    setLocatingUser(true);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`
+      );
+      const results = await res.json();
+      if (Array.isArray(results) && results.length > 0) {
+        const coords = {
+          lat: parseFloat(results[0].lat),
+          lng: parseFloat(results[0].lon),
+          label: query,
+        };
+        setManualCoords(coords);
+        await fetchWorkers(true, coords, radius);
+        return;
+      }
+    } catch (err) {
+      console.error('Manual location lookup failed, falling back to city filter', err);
+    } finally {
+      setLocatingUser(false);
+    }
+
+    // Fallback to text city filter if geocoding had no match
+    setManualCoords(null);
+    fetchWorkers(false, null, radius, null, query);
+  };
+
+  const clearManualLocation = () => {
+    setCity('');
+    setManualCoords(null);
+    fetchWorkers(false, null, radius, null, '');
+  };
+
   const handleQuickTrade = (trade) => {
     const nextSkill = trade === 'All' ? '' : trade;
     setSkill(nextSkill);
-    fetchWorkers(useGps, gpsCoords, radius, nextSkill);
+    fetchWorkers(isRadiusActive, activeCoords, radius, nextSkill);
   };
 
   const handleSelectRadarWorker = (worker) => {
@@ -153,7 +218,11 @@ export default function Home() {
     if (useGps) {
       setUseGps(false);
       setGpsCoords(null);
-      fetchWorkers(false, null, radius);
+      if (manualCoords) {
+        fetchWorkers(true, manualCoords, radius);
+      } else {
+        fetchWorkers(false, null, radius);
+      }
       return;
     }
 
@@ -185,8 +254,8 @@ export default function Home() {
 
   const handleRadiusChange = (newRad) => {
     setRadius(newRad);
-    if (useGps && gpsCoords) {
-      fetchWorkers(true, gpsCoords, newRad);
+    if (isRadiusActive && activeCoords) {
+      fetchWorkers(true, activeCoords, newRad);
     }
   };
 
@@ -295,7 +364,7 @@ export default function Home() {
                     placeholder="What work? (e.g. Electrician)"
                     value={skill}
                     onChange={e => setSkill(e.target.value)}
-                    onKeyDown={e => e.key === 'Enter' && fetchWorkers()}
+                    onKeyDown={e => e.key === 'Enter' && handleSearchSubmit()}
                   />
                 </div>
 
@@ -305,19 +374,41 @@ export default function Home() {
                     <input
                       type="text"
                       style={styles.searchInput}
-                      placeholder="City or Town (e.g. Vadodara)"
+                      placeholder="Town or Area (e.g. Anand, Station Road)"
                       value={city}
-                      onChange={e => setCity(e.target.value)}
-                      onKeyDown={e => e.key === 'Enter' && fetchWorkers()}
+                      onChange={e => {
+                        setCity(e.target.value);
+                        if (!e.target.value.trim()) setManualCoords(null);
+                      }}
+                      onKeyDown={e => e.key === 'Enter' && handleSearchSubmit()}
                     />
+                    {(city || manualCoords) && (
+                      <button
+                        type="button"
+                        onClick={clearManualLocation}
+                        title="Clear location"
+                        aria-label="Clear location"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          fontSize: '16px',
+                          lineHeight: 1,
+                          cursor: 'pointer',
+                          padding: '2px 4px',
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
 
               <div style={styles.heroGpsRow}>
-                <button className="btn-primary" onClick={() => fetchWorkers()} style={{ flex: 1, whiteSpace: 'nowrap' }}>
+                <button className="btn-primary" onClick={handleSearchSubmit} disabled={locatingUser} style={{ flex: 1, whiteSpace: 'nowrap' }}>
                   <IconSearch size={16} color="#ffffff" />
-                  <span>Find Workers</span>
+                  <span>{locatingUser ? 'Finding...' : 'Find Workers'}</span>
                 </button>
 
                 <button
@@ -337,7 +428,7 @@ export default function Home() {
                 </button>
               </div>
 
-              {useGps && (
+              {isRadiusActive && (
                 <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                   {[5, 10, 25, 50].map((r) => (
                     <button
@@ -364,8 +455,8 @@ export default function Home() {
               <LocalRadarCanvas
                 workers={filteredWorkers}
                 radius={radius}
-                useGps={useGps}
-                gpsCoords={gpsCoords}
+                useGps={isRadiusActive}
+                gpsCoords={activeCoords}
                 selectedWorkerId={selectedWorkerId}
                 onSelectWorker={handleSelectRadarWorker}
                 canBook={user?.role === 'customer'}
@@ -405,7 +496,11 @@ export default function Home() {
               {loading ? 'Searching Workers...' : `${filteredWorkers.length} Workers Available`}
             </h2>
             <p style={{ fontSize: '14.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-              {useGps ? `Within ${radius} km of your location` : city ? `In ${city}` : 'Across all cities'}
+              {isRadiusActive
+                ? `Within ${radius} km of ${useGps ? 'your GPS location' : manualCoords?.label || 'selected area'}`
+                : city
+                  ? `In ${city}`
+                  : 'Across all cities'}
             </p>
           </div>
 

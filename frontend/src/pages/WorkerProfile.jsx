@@ -98,13 +98,32 @@ export default function WorkerProfile() {
     setLoading(true);
 
     try {
+      let lat = form.latitude ? parseFloat(form.latitude) : undefined;
+      let lng = form.longitude ? parseFloat(form.longitude) : undefined;
+
+      // Auto-geocode city/town when worker saves profile without GPS
+      if ((lat === undefined || lng === undefined || isNaN(lat) || isNaN(lng)) && form.city.trim()) {
+        try {
+          const geoRes = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(form.city.trim())}`
+          );
+          const geoData = await geoRes.json();
+          if (Array.isArray(geoData) && geoData.length > 0) {
+            lat = parseFloat(geoData[0].lat);
+            lng = parseFloat(geoData[0].lon);
+          }
+        } catch (geoErr) {
+          console.error('City geocoding skipped:', geoErr);
+        }
+      }
+
       const payload = {
         ...form,
         skills: form.skills.split(',').map(s => s.trim()).filter(Boolean),
         experience: Number(form.experience),
         hourlyRate: form.hourlyRate ? Number(form.hourlyRate) : 350,
-        latitude: form.latitude ? parseFloat(form.latitude) : undefined,
-        longitude: form.longitude ? parseFloat(form.longitude) : undefined
+        latitude: lat,
+        longitude: lng
       };
 
       if (isNewProfile) {
